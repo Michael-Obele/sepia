@@ -22,7 +22,8 @@
     "test": "bun test",
     "check": "tsc --noEmit",
     "install:skill": "bash scripts/install-skill.sh",
-    "gen:skill-ref": "bun run scripts/gen-skill-ref.ts"
+    "gen:skill-ref": "bun run scripts/gen-skill-ref.ts",
+    "check:drift": "bun run scripts/check-live-drift.ts"
   },
   "dependencies": {
     "@better-auth/api-key": "^1.7.1",

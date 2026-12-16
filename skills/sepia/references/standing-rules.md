@@ -62,8 +62,8 @@ text is always one `manage_memory action="get"` away on its `id`.
 ## Escalation and budget
 
 - Default call returns core. `detail: "all"` adds the tail.
-- `max_chars` defaults to 8000; the maximum is 200000 (`BRIEFING_FETCH_MAX` rows ×
-  `BRIEFING_ITEM_CHARS`), the physical maximum, so `detail: "all"` at max is
+- `max_chars` defaults to 8000; the maximum is 400000 (1000 `BRIEFING_FETCH_MAX` rows ×
+  400 `BRIEFING_ITEM_CHARS`), the physical maximum, so `detail: "all"` at max is
   everything.
 - If the response says `truncated: true`, raise `max_chars` — the `omitted` count is
   exact, never inferred, so what you did not see is always knowable.

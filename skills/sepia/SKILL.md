@@ -1,5 +1,5 @@
 ---
-version: "1.16.1"
+version: "1.17.0"
 name: sepia
 description: >-
   Use when the assistant should recall or persist long-term knowledge about the
@@ -34,8 +34,8 @@ The user's memory server over MCP: a knowledge graph in **namespaces**, holding
 
 Neither repeats on later messages in the same chat. Before anything slow, metered,
 destructive or expensive, repeat the briefing with `detail="all"` — the rule that
-bites in those moments is exactly the one a default load leaves out. Why the
-split works, and the measured cost of compressing it: `references/standing-rules.md`.
+bites in those moments is exactly the one a default load leaves out. Why:
+`references/standing-rules.md`.
 
 ## Scope every call to the project
 
@@ -45,14 +45,13 @@ a memory store you can follow and a pile you cannot.
 1. **Resolve once:** `manage_namespace action="ensure" name="<repo-slug>"`. It is
    get-or-create, so "already exists" is never an error to recover from.
    `action="list"` shows every namespace with its counts if you need to check.
-2. **Pass `namespace` on every call** — memories, entities, relations, briefing,
-   query. A write with no namespace lands in `personal`, which is the one mistake
-   that rebuilds the noise scoping exists to remove.
+2. **Pass top-level `namespace` on every call** — memories, entities, relations, briefing,
+   query, and `manage_memory` create/ingest (canonical there; nested is an alias, conflicts error).
+   No namespace lands in `personal` — the mistake that rebuilds the noise.
 3. **`personal` is the cross-project bucket.** Genuine cross-project knowledge, and
    anything universal, lives there.
 4. **Tag `always` only when a rule applies in every repo and session.** Tagged rules
-   load in every namespace; project-scoped rules must not carry it, or they become
-   noise everywhere else.
+   load everywhere; project rules must not carry it, or they become noise.
 5. **Free plan = one namespace.** If `ensure` or `create` returns `plan_limit`,
    continue in `personal`, do not retry, and do not push an upgrade mid-task.
 
@@ -65,6 +64,8 @@ Call `search` with 2–5 keywords from the request **before** you answer. Skip o
 for trivial chitchat. If it returns nothing, or `partial: true`, retry with ONE
 distinctive word before you conclude nothing exists — then say so. Never fabricate
 a memory. Cite what came from memory when it matters ("From your memory: ...").
+Search hits are snippets, not full content — fetch the full memory with
+`manage_memory action="get"` on the hit id when the snippet is not enough.
 
 If search is thin, `manage_relation action="traverse"` from the best entity pulls
 its neighbourhood.
@@ -114,5 +115,4 @@ never proactively — only when the user explicitly asks to prune.
 
 Never write another **account's** identifier into a memory: diagnostic and audit
 output belongs in the repo. The store masks foreign account addresses and reports
-`redacted_accounts`. Namespaces do not help — they separate projects inside one
-account, and that account's search reads across all of them.
+`redacted_accounts`. Namespaces are not a privacy boundary.

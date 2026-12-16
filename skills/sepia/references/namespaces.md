@@ -35,6 +35,8 @@ namespace when the repo is renamed: `manage_namespace action="update"`.
    it is a new project.
 2. Pass `namespace="<repo-slug>"` on **every** call: `manage_memory`,
    `manage_entity`, `manage_relation`, `search`, and the `briefing`.
+   On `manage_memory` create/ingest the top-level value is canonical (HTTP MCP and
+   stdio `sepia-mcp` alike); a nested value is a legacy alias, and conflicting values error.
 3. `personal` remains the cross-project bucket — genuine cross-project knowledge,
    plus anything universal.
 4. If `ensure` or `create` returns `plan_limit`, continue in `personal`. Do not

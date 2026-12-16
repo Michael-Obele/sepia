@@ -197,6 +197,16 @@ if (hasDb) {
     const nsId = created.namespace.id;
     ok("namespace create", ns);
 
+    const ensured = (await callTool("manage_namespace", {
+      action: "ensure",
+      name: ns,
+    })) as { created?: boolean; namespace?: { id: string } };
+    check(
+      "namespace ensure is idempotent on an existing name",
+      ensured.created === false && ensured.namespace?.id === nsId,
+      `created=${ensured.created}`,
+    );
+
     const project = (await callTool("manage_entity", {
       action: "create",
       namespace: ns,
@@ -495,6 +505,15 @@ if (hasDb) {
       "search finds memory",
       searchRes.hits.length > 0,
       `${searchRes.hits.length} hits`,
+    );
+    const firstHit = (searchRes.hits[0] ?? {}) as {
+      snippet?: unknown;
+      content?: unknown;
+    };
+    check(
+      "MCP search hits are snippet-only (full content via get)",
+      typeof firstHit.snippet === "string" && firstHit.content === undefined,
+      `snippet=${typeof firstHit.snippet} content=${typeof firstHit.content}`,
     );
 
     // Regression: multi-word queries must match ANY word order, not just the
@@ -818,6 +837,7 @@ if (hasDb) {
       zero_unknown?: number;
       retried_after_zero?: number;
       avg_coverage?: number | null;
+      loop_metrics_reliable?: boolean;
     };
     check(
       "REST telemetry summary reports coverage honestly",
@@ -844,6 +864,11 @@ if (hasDb) {
         telSummaryJson.avg_coverage !== undefined &&
         typeof telSummaryJson.retried_after_zero === "number",
       `bare=${telSummaryJson.zero_bare} precision=${telSummaryJson.zero_precision} filtered=${telSummaryJson.zero_filtered} unknown=${telSummaryJson.zero_unknown} zero=${telSummaryJson.zero_result} avg=${telSummaryJson.avg_coverage} retried=${telSummaryJson.retried_after_zero}`,
+    );
+    check(
+      "REST telemetry summary reports loop_metrics_reliable",
+      typeof telSummaryJson.loop_metrics_reliable === "boolean",
+      `loop_metrics_reliable=${telSummaryJson.loop_metrics_reliable}`,
     );
     const telBadTier = await fetch(`${restBase}/api/telemetry/settings`, {
       method: "PUT",

@@ -25,7 +25,9 @@ is not recoverable downstream.
   (session-log path or share URL). This is the primary fidelity mechanism.
 - `transcript` — optional, and only when the raw log actually exists (online chat
   models usually do not expose one).
-- `namespace` — the project this belongs to.
+- `namespace` — the project this belongs to. Pass it top-level on the `ingest` call
+  (canonical there); a nested `conversation.namespace` is a legacy alias, and
+  conflicting values error.
 
 ## What the server does
 

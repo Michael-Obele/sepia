@@ -1,6 +1,6 @@
 ## Sepia memory (always-on) — Zed
 
-<!-- sepia-docs-version: 1.16.1 -->
+<!-- sepia-docs-version: 1.17.0 -->
 
 You have **Sepia**, the user's memory server (MCP `sepia`): a knowledge graph in
 **namespaces** — entities, relations, memories. This file loads on every

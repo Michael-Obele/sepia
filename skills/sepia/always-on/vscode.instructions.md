@@ -1,12 +1,12 @@
 ---
-version: "1.16.1"
+version: "1.17.0"
 applyTo: "**"
 description: "Sepia memory — MANDATORY recall before work, persist after. Always-on."
 ---
 
 # Sepia memory (always-on) — VS Code / Copilot
 
-<!-- sepia-docs-version: 1.16.1 -->
+<!-- sepia-docs-version: 1.17.0 -->
 
 You have **Sepia**, the user's memory server (MCP `sepia`): a knowledge graph in
 **namespaces** — entities, relations, memories. This file loads on every

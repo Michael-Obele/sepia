@@ -39,7 +39,8 @@ cross-project bucket and the only namespace the free plan has.
    "already exists" is never an error to recover from.
 2. Pass namespace="<repo-slug>" on EVERY memory, entity, relation, briefing and query call. A write
    with no namespace lands in "personal" — the one mistake that rebuilds the noise scoping exists
-   to remove.
+   to remove. Top-level namespace is canonical on manage_memory create/ingest too; a nested
+   namespace is a legacy alias, and conflicting values are an error.
 3. Tag a rule "always" only when it applies in every repo and every session; those load in every
    namespace. Anything project-specific stays in that project.
 4. plan_limit from ensure or create? Stay in "personal" and carry on. Do not retry, and do not ask
@@ -49,6 +50,8 @@ EVERY TURN — RECALL
 Call search with 2-5 keywords from the request BEFORE you answer. Skip only for trivial chitchat.
 Zero hits, or partial:true, means retry with ONE distinctive word before concluding nothing exists
 — then say so. Never fabricate a memory. Cite what came from memory when it matters.
+Search hits carry snippets, not full content — fetch the full memory with
+manage_memory action="get" on the hit id when the snippet is not enough.
 identical results for different q values means the filter was NOT applied: check
 filters_applied / ignored_args before blaming ranking.
 
@@ -84,11 +87,13 @@ binding. Before anything slow, metered, destructive or expensive, repeat the
 briefing with detail="all".
 
 Scope to the project: call manage_namespace action="ensure" name="<repo-slug>" once,
-then pass namespace="<repo-slug>" on every read and write. "personal" is the
+then pass namespace="<repo-slug>" on every read and write. Top-level namespace is canonical on
+manage_memory create/ingest; nested is an alias, conflicts error. "personal" is the
 cross-project bucket and the only namespace on the free plan. A plan_limit error
 means continue in "personal" — do not retry.
 
-Every turn: search with 2-5 keywords before you answer; persist durable facts,
+Every turn: search with 2-5 keywords before you answer (hits are snippets — get the full
+memory by id when needed); persist durable facts,
 decisions and corrections in the same turn, after searching for an existing
 memory to update. Tag a rule "always" only when it applies in every repo and every
 session.
@@ -105,7 +110,7 @@ prune_memories unless the user asks to prune — it deletes.
  * frontmatter key is not a separate "skill version", and treating it as one froze three
  * files at 1.0.0 while every other marker advanced.
  */
-export const DOCS_VERSION = "1.16.1";
+export const DOCS_VERSION = "1.17.0";
 
 /** The four memory types. */
 export const MEMORY_TYPES = [

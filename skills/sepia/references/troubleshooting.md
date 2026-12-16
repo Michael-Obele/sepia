@@ -13,6 +13,10 @@ The result also reports `best_matched_terms` — the best coverage any hit achie
 When a broad query is drowning in common-word noise, re-ask with `min_terms` set to
 it to keep only that coverage class.
 
+MCP hits carry a snippet centred on the match, not the full stored content. Triage
+from the snippet, then fetch full text by id — `manage_memory action="get"` for a
+memory hit, `manage_entity action="get"` for an entity hit.
+
 ## Identical results for different queries
 
 That means the filter was **not applied**. The 2026-09-29 incident: agents passed

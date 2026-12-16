@@ -151,10 +151,14 @@ Sepia's docs are the agents' only window into the server. When you add a feature
 
 Rule: no feature is done until its docs are updated. Check the diff of every always-on file before committing.
 
+## Docs/server drift guard
+
+After changing agent-facing docs or tool schemas, or when a task involves docs/server versions, run `bun run check:drift` (fetches `/version`). If local is ahead, ask before deploying; after any deploy run `bun run scripts/check-docs-version.ts`.
+
 <!-- sepia:start -->
 ## Sepia memory (always-on) — AGENTS.md (Codex / OpenCode / generic)
 
-<!-- sepia-docs-version: 1.16.1 -->
+<!-- sepia-docs-version: 1.17.0 -->
 
 You are connected to the user's personal Sepia memory server (sepia) over MCP (any `AGENTS.md`-aware agent: Codex, OpenCode, Copilot, Cursor, Zed). It stores a knowledge graph in namespaces (default `personal`): entities, relations, memories with importance scoring.
 
