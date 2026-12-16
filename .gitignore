@@ -52,3 +52,6 @@ packages/sepia-mcp/.npmrc
 
 # local flow screenshots (review artifacts)
 /screenshots/
+
+# agent scratch / SDD ledger / local known-issues (never tracked)
+.superpowers/
