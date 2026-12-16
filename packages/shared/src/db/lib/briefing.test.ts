@@ -30,6 +30,7 @@ import {
 import { and, inArray, like, lt } from "drizzle-orm";
 import type { Db } from "../client.ts";
 import { db } from "../client.ts";
+import { MemoryError } from "../errors.ts";
 import { memories, namespaces, users } from "../schema.ts";
 import {
   BRIEFING_CHARS_DEFAULT,
@@ -477,6 +478,37 @@ describe.skipIf(!hasDb)("briefing", () => {
     const b = await getBriefing(conn, ownerId);
     expect(b.other_scopes).toBeUndefined();
     // 4 in NS_MAIN + 1 in NS_SIDE, none of it returned at detail=core.
+    expect(b.other_standing).toBe(5);
+  });
+
+  test("an unknown namespace throws namespace_not_found", async () => {
+    let caught: unknown;
+    try {
+      await getBriefing(conn, ownerId, {
+        namespace: "briefing-no-such-namespace",
+      });
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(MemoryError);
+    expect((caught as MemoryError).code).toBe("namespace_not_found");
+    expect((caught as Error).message).toBe(
+      "namespace 'briefing-no-such-namespace' does not exist (create it with manage_namespace)",
+    );
+  });
+
+  test("a scoped briefing returns core from everywhere plus only its own tail", async () => {
+    const b = await getBriefing(conn, ownerId, {
+      namespace: NS_SIDE,
+      detail: "all",
+    });
+    const coreIds = b.memories.filter((m) => m.core).map((m) => m.id);
+    expect(coreIds).toContain(id("ALWAYS_LOW"));
+    expect(coreIds).toContain(id("FACT_ALWAYS"));
+    expect(b.memories.filter((m) => !m.core).map((m) => m.id)).toEqual([
+      id("SIDE_TAIL"),
+    ]);
+    expect(b.other_scopes?.tail).toBe(4);
     expect(b.other_standing).toBe(5);
   });
 

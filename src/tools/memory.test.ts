@@ -290,6 +290,17 @@ describe.skipIf(!hasDb)("manage_memory MCP tool", () => {
     expect(inOther.memories.length).toBe(1);
   });
 
+  test("query with an unknown namespace surfaces namespace_not_found, not an empty result", async () => {
+    const text = await rawText({
+      action: "query",
+      namespace: "mem-no-such-namespace",
+    });
+    expect(text).toContain("[namespace_not_found]");
+    expect(text).toContain(
+      "namespace 'mem-no-such-namespace' does not exist (create it with manage_namespace)",
+    );
+  });
+
   // ── G2: unknown keys are reported, not silently dropped ──────────────────
   test("unknown top-level key surfaces as ignored_args with a hint", async () => {
     const result = await call({

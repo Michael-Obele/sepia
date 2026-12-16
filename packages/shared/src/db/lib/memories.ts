@@ -340,16 +340,10 @@ export async function queryMemories(
   ownerId: string,
   filters: MemoryQueryFilters = {},
 ) {
-  const namespaceMatch =
-    filters.namespace !== undefined
-      ? eq(
-          memories.namespaceId,
-          await resolveNamespaceId(db, ownerId, filters.namespace),
-        )
-      : undefined;
+  const namespaceMatch = memoryNamespaceMatch(ownerId, filters);
   const limit = Math.min(filters.limit ?? 20, 10000);
   const offset = Math.max(filters.offset ?? 0, 0);
-  return db
+  const select = db
     .select({
       ...MEMORY_DETAIL_COLUMNS,
       namespace: namespaces.name,
@@ -364,6 +358,15 @@ export async function queryMemories(
     )
     .limit(limit)
     .offset(offset);
+  if (filters.namespace === undefined) return select;
+  // One batch: existence lookup + select. A miss throws the same error
+  // resolveNamespaceId used to, without a separate round trip first.
+  const [lookup, rows] = await db.batch([
+    namespaceLookupQuery(db, ownerId, filters.namespace),
+    select,
+  ]);
+  if (!lookup[0]) throw namespaceNotFound(filters.namespace);
+  return rows;
 }
 
 /** A row from the lean list. Derived from the builder to avoid a circular alias. */
@@ -418,16 +421,38 @@ export function memoryDigestQuery(
     .offset(Math.max(filters.offset ?? 0, 0));
 }
 
+/** Namespace predicate by name+owner subquery — no id round trip needed. */
+function namespaceNameMatch(ownerId: string, name: string): SQL {
+  return sql`${memories.namespaceId} = (SELECT n2.id FROM ${namespaces} n2 WHERE n2.name = ${name} AND n2.owner_id = ${ownerId})`;
+}
+
+/** Lightweight existence row, batched with the read it guards. */
+function namespaceLookupQuery(db: Db, ownerId: string, name: string) {
+  return db
+    .select({ id: namespaces.id })
+    .from(namespaces)
+    .where(and(eq(namespaces.name, name), eq(namespaces.ownerId, ownerId)))
+    .limit(1);
+}
+
+function namespaceNotFound(name: string): MemoryError {
+  return new MemoryError(
+    "namespace_not_found",
+    `namespace '${name}' does not exist (create it with manage_namespace)`,
+  );
+}
+
 /**
- * Dashboard namespace predicate: a SUBQUERY on the name, because a filter value from
- * the dropdown going stale should yield an empty list, not a round trip and a throw.
+ * Namespace predicate for a filters object. Callers that must throw on a miss
+ * batch `namespaceLookupQuery` with the read; the dashboard lets a stale name
+ * match nothing instead.
  */
 function memoryNamespaceMatch(
   ownerId: string,
   filters: MemoryQueryFilters,
 ): SQL | undefined {
   return filters.namespace !== undefined
-    ? sql`${memories.namespaceId} = (SELECT n2.id FROM ${namespaces} n2 WHERE n2.name = ${filters.namespace} AND n2.owner_id = ${ownerId})`
+    ? namespaceNameMatch(ownerId, filters.namespace)
     : undefined;
 }
 
@@ -611,7 +636,7 @@ export function briefingQueries(
     ownerId,
     briefingPlan(opts).detail,
     opts.namespace !== undefined
-      ? sql`${memories.namespaceId} = (SELECT n2.id FROM ${namespaces} n2 WHERE n2.name = ${opts.namespace} AND n2.owner_id = ${ownerId})`
+      ? namespaceNameMatch(ownerId, opts.namespace)
       : undefined,
   );
 }
@@ -680,20 +705,26 @@ export async function getBriefing(
   opts: BriefingOptions = {},
 ): Promise<Briefing> {
   const { detail } = briefingPlan(opts);
-  // MCP CONTRACT: an unknown namespace THROWS, so the name is resolved to an id
-  // here instead of being matched by subquery. That costs a round trip only when
-  // a namespace filter was actually asked for; the two reads below are one batch
-  // (they used to be two sequential round trips).
-  const namespaceMatch =
-    opts.namespace !== undefined
-      ? eq(
-          memories.namespaceId,
-          await resolveNamespaceId(db, ownerId, opts.namespace),
-        )
-      : undefined;
-  const [totals, rows] = await db.batch(
-    briefingStatementPair(db, ownerId, detail, namespaceMatch),
+  if (opts.namespace === undefined) {
+    const [totals, rows] = await db.batch(
+      briefingStatementPair(db, ownerId, detail),
+    );
+    return buildBriefing(totals, rows, opts);
+  }
+  // MCP CONTRACT: an unknown namespace THROWS. The lookup rides in the same
+  // batch as totals/rows (matched by name+owner subquery), so one round trip.
+  const pair = briefingStatementPair(
+    db,
+    ownerId,
+    detail,
+    namespaceNameMatch(ownerId, opts.namespace),
   );
+  const [lookup, totals, rows] = await db.batch([
+    namespaceLookupQuery(db, ownerId, opts.namespace),
+    pair[0],
+    pair[1],
+  ]);
+  if (!lookup[0]) throw namespaceNotFound(opts.namespace);
   return buildBriefing(totals, rows, opts);
 }
 

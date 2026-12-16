@@ -687,8 +687,8 @@
       "max_chars": {
         "type": "number",
         "minimum": 1000,
-        "maximum": 200000,
-        "description": "briefing (detail=\"all\" only): total character budget (default 8000, max 200000 — the physical maximum a briefing can return: FETCH_MAX rows x ITEM_CHARS). If truncated: true, raise it or fetch the ids.",
+        "maximum": 400000,
+        "description": "briefing (detail=\"all\" only): total character budget (default 8000, max 400000 — the physical maximum a briefing can return: FETCH_MAX rows x ITEM_CHARS). If truncated: true, raise it or fetch the ids.",
         "default": 8000
       },
       "where": {

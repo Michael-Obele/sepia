@@ -211,8 +211,12 @@ export const BRIEFING_ITEM_CHARS = 400;
  * dropped for budget, so the core briefing ignores it entirely.
  */
 export const BRIEFING_CHARS_DEFAULT = 8000;
-/** Hard cap on rows fetched while budgeting, so `omitted` stays bounded work. */
-export const BRIEFING_FETCH_MAX = 500;
+/**
+ * Hard cap on rows fetched while budgeting, so `omitted` stays bounded work.
+ * 1000 leaves headroom over the current ~624 standing rules, so all are
+ * fetchable at `max_chars`.
+ */
+export const BRIEFING_FETCH_MAX = 1000;
 /** `FETCH_MAX * ITEM_CHARS` — the most a briefing can physically return, so `all` at max is everything. */
 export const BRIEFING_CHARS_MAX = BRIEFING_FETCH_MAX * BRIEFING_ITEM_CHARS;
 
