@@ -1,11 +1,7 @@
 import type { McpServer } from "tmcp";
-import {
-  PruneMemoriesToolInput,
-  pruneMemories,
-  recordTelemetrySafe,
-} from "@sepia/shared";
+import { PruneMemoriesToolInput, pruneMemories } from "@sepia/shared";
 import { db } from "../db.ts";
-import { safe, SEPIA_ICON, telemetrySession } from "./util.ts";
+import { safe, SEPIA_ICON } from "./util.ts";
 
 export function registerPruneMemoriesTools(server: McpServer<any, any>) {
   server.tool(
@@ -18,18 +14,16 @@ export function registerPruneMemoriesTools(server: McpServer<any, any>) {
       schema: PruneMemoriesToolInput,
       annotations: { destructiveHint: true },
     },
-    safe(PruneMemoriesToolInput, async () => {
-      const user = server.ctx.custom?.user;
-      if (!user) throw new Error("unauthenticated");
-      const sql = db();
-      // Counters only. This tool is destructive and content-touching:
-      // telemetry records that it RAN, never what it swept.
-      recordTelemetrySafe(sql, {
-        ownerId: user.id,
-        sessionHash: await telemetrySession(server.ctx),
-        tool: "prune_memories",
-      });
-      return pruneMemories(sql, user.id);
-    }),
+    // Counters only (via safe's post-handler telemetry): this tool is
+    // destructive and content-touching, so record that it ran, never what it swept.
+    safe(
+      PruneMemoriesToolInput,
+      async () => {
+        const user = server.ctx.custom?.user;
+        if (!user) throw new Error("unauthenticated");
+        return pruneMemories(db(), user.id);
+      },
+      { tool: "prune_memories", server },
+    ),
   );
 }

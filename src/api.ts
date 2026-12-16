@@ -629,7 +629,7 @@ export async function handleApi(
         queryText: input.q,
         hitIds: results.map((h) => h.id),
         // Same shape as the MCP writer: structural call parameters only.
-        options: searchOptions(input),
+        options: { ...searchOptions(input), outcome: "ok" },
       });
       return json(responseBody, 200, cors);
     }

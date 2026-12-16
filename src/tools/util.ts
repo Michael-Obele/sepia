@@ -1,11 +1,13 @@
 import { McpError } from "tmcp";
+import type { McpServer } from "tmcp";
 import { tool } from "tmcp/utils";
 import {
   describeError,
   fingerprintSession,
   isPreSendNetworkError,
+  recordTelemetrySafe,
 } from "@sepia/shared";
-import { MemoryError } from "../db.ts";
+import { db, MemoryError } from "../db.ts";
 
 /**
  * Sepia's brain-circuit mark (matches the dashboard favicon), as a data URI.
@@ -24,6 +26,14 @@ export const SEPIA_ICON: {
   sizes: ["any"],
 };
 
+/** Post-handler telemetry for safe(): recorded once, after success or failure. */
+export interface SafeTelemetryConfig<T> {
+  tool: string;
+  server: McpServer<any, any>;
+  action?: (args: T) => string | null | undefined;
+  engine?: (args: T) => string | null | undefined;
+}
+
 /**
  * Turn business errors into MCP tool errors (the model reads a message) while letting
  * protocol McpErrors propagate. G2: schemas are `looseObject`, so unknown keys survive
@@ -34,9 +44,39 @@ export const SEPIA_ICON: {
 export function safe<Schema extends { entries: Record<string, unknown> }, T>(
   schema: Schema,
   handler: (args: T) => Promise<unknown>,
+  telemetry?: SafeTelemetryConfig<T>,
 ) {
   const declared = new Set(Object.keys(schema.entries));
   return async (args: T) => {
+    const telemetryUser = telemetry
+      ? (telemetry.server.ctx?.custom?.user as { id: string } | undefined)
+      : undefined;
+    const startedAt = telemetryUser ? Date.now() : 0;
+    const record = async (
+      outcome: "ok" | "error",
+      errorCode: string | undefined,
+      resultChars: number,
+    ) => {
+      if (!telemetry || !telemetryUser?.id) return;
+      try {
+        const latencyMs = Date.now() - startedAt;
+        recordTelemetrySafe(db(), {
+          ownerId: telemetryUser.id,
+          sessionHash: await telemetrySession(telemetry.server.ctx),
+          tool: telemetry.tool,
+          action: telemetry.action?.(args) ?? null,
+          engine: telemetry.engine?.(args) ?? null,
+          latencyMs,
+          resultChars,
+          options:
+            outcome === "ok"
+              ? { outcome }
+              : { outcome, error_code: errorCode ?? "error" },
+        });
+      } catch {
+        // Telemetry must never surface an error to the caller.
+      }
+    };
     try {
       const value = await handler(args);
       // A switch with no matching case resolves to undefined — that is a
@@ -53,20 +93,27 @@ export function safe<Schema extends { entries: Record<string, unknown> }, T>(
         typeof value === "object" &&
         !Array.isArray(value)
       ) {
-        return tool.text(
-          JSON.stringify(
-            {
-              ...(value as Record<string, unknown>),
-              ignored_args: ignored,
-              hint: `Unknown argument(s) ignored: ${ignored.join(", ")}. They are not in this tool's input schema and did NOT apply — match arguments to the schema before retrying.`,
-            },
-            null,
-            2,
-          ),
+        const text = JSON.stringify(
+          {
+            ...(value as Record<string, unknown>),
+            ignored_args: ignored,
+            hint: `Unknown argument(s) ignored: ${ignored.join(", ")}. They are not in this tool's input schema and did NOT apply — match arguments to the schema before retrying.`,
+          },
+          null,
+          2,
         );
+        await record("ok", undefined, text.length);
+        return tool.text(text);
       }
-      return tool.text(JSON.stringify(value, null, 2));
+      const text = JSON.stringify(value, null, 2);
+      await record("ok", undefined, text.length);
+      return tool.text(text);
     } catch (error) {
+      await record(
+        "error",
+        error instanceof MemoryError ? error.code : "error",
+        0,
+      );
       if (error instanceof McpError) throw error;
       if (error instanceof MemoryError) {
         return tool.error(`[${error.code}] ${error.message}`);

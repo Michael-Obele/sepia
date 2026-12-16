@@ -649,8 +649,8 @@ export const telemetrySettings = pgTable(
  * tier only). Absent key = the caller left it unset — no sentinel columns.
  */
 export interface SearchCallOptions {
-  /** Resolved page size (schema default 10) — `hit_count = limit` means the page was cut. */
-  limit: number;
+  /** Resolved page size (schema default 10) — `hit_count = limit` means the page was cut. Absent on non-search tools, whose options carry only the outcome fields below. */
+  limit?: number;
   /** The precision dial: how many query terms a hit had to cover. */
   min_terms?: number;
   namespace?: string;
@@ -658,6 +658,10 @@ export interface SearchCallOptions {
   tags?: string[];
   /** The engine REQUESTED. Absent = the server default decided. */
   engine?: string;
+  /** Whether the call succeeded — structural outcome, never content. */
+  outcome?: "ok" | "error";
+  /** Failure class for `outcome: "error"` (a MemoryError code, else "error"). */
+  error_code?: string;
 }
 
 /**

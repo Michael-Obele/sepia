@@ -148,6 +148,10 @@ switch (action) {
     console.log(
       `  correlated searches ${s.correlated_searches}/${s.searches} (${pct(s.correlated_searches, s.searches)}) — only these can be given an outcome`,
     );
+    if (!s.loop_metrics_reliable)
+      console.log(
+        `  WARNING: loop metrics unreliable — only ${s.correlated_searches}/${s.searches} searches correlated (${pct(s.correlated_searches, s.searches)}); repeated/chained/retried and briefing-before-work metrics are unreliable and suppressed.`,
+      );
     console.log(
       `  ZERO-RESULT ${s.zero_result} (${pct(s.zero_result, s.searches)})  ` +
         `bare ${s.zero_bare} · precision ${s.zero_precision} · filtered ${s.zero_filtered}` +
@@ -162,15 +166,17 @@ switch (action) {
     console.log(
       `  COVERAGE   avg ${s.avg_coverage ?? "—"} · full ${s.full_coverage}/${s.coveraged_searches} (${pct(s.full_coverage, s.coveraged_searches)})  ← recent-list calls excluded`,
     );
-    console.log(
-      `  REPEATED   ${s.repeated} (${pct(s.repeated, s.correlated_searches)})  ← same query again in a session`,
-    );
-    console.log(
-      `  CHAINED    ${s.reformulated} (${pct(s.reformulated, s.correlated_searches)})  ← another search within 120s — context, NOT a failure rate`,
-    );
-    console.log(
-      `  RETRIED    ${s.retried_after_zero} (${pct(s.retried_after_zero, s.correlated_searches)})  ← chained after an EMPTY result: the real "that didn't work" signal`,
-    );
+    if (s.loop_metrics_reliable) {
+      console.log(
+        `  REPEATED   ${s.repeated} (${pct(s.repeated, s.correlated_searches)})  ← same query again in a session`,
+      );
+      console.log(
+        `  CHAINED    ${s.reformulated} (${pct(s.reformulated, s.correlated_searches)})  ← another search within 120s — context, NOT a failure rate`,
+      );
+      console.log(
+        `  RETRIED    ${s.retried_after_zero} (${pct(s.retried_after_zero, s.correlated_searches)})  ← chained after an EMPTY result: the real "that didn't work" signal`,
+      );
+    }
     console.log(
       `  latency p50 ${s.latency_ms.p50 ?? "—"}ms  p95 ${s.latency_ms.p95 ?? "—"}ms`,
     );
@@ -185,7 +191,10 @@ switch (action) {
             : ""),
       );
     console.log(
-      `  briefing: ${s.briefing.calls} calls, ${s.briefing.escalated} escalated to detail=all, ${s.briefing.sessions_started_work_first} session(s) searched/wrote BEFORE ever calling it`,
+      `  briefing: ${s.briefing.calls} calls, ${s.briefing.escalated} escalated to detail=all` +
+        (s.loop_metrics_reliable
+          ? `, ${s.briefing.sessions_started_work_first} session(s) searched/wrote BEFORE ever calling it`
+          : " (sessions-started-work-first suppressed: low session correlation)"),
     );
     break;
   }

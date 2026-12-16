@@ -14,10 +14,9 @@ import {
   MEMORY_QUERY_FILTERS,
   MemoryError,
   queryMemories,
-  recordTelemetrySafe,
   updateMemory,
 } from "@sepia/shared";
-import { safe, SEPIA_ICON, telemetrySession } from "./util.ts";
+import { safe, SEPIA_ICON } from "./util.ts";
 
 /** Top-level namespace is canonical; nested is a legacy alias. Both differing = caller error. */
 function resolveNamespace(
@@ -49,14 +48,6 @@ export function registerMemoryTools(server: McpServer<any, any>) {
         const user = server.ctx.custom?.user;
         if (!user) throw new Error("unauthenticated");
         const sql = db();
-        recordTelemetrySafe(sql, {
-          ownerId: user.id,
-          sessionHash: await telemetrySession(server.ctx),
-          tool: "manage_memory",
-          action: args.action,
-          // For a briefing, `detail` is the escalation signal (core vs all).
-          engine: args.action === "briefing" ? (args.detail ?? "core") : null,
-        });
         switch (args.action) {
           case "create": {
             if (!args.memory) throw new Error("action=create requires memory");
@@ -179,6 +170,14 @@ export function registerMemoryTools(server: McpServer<any, any>) {
             };
           }
         }
+      },
+      {
+        tool: "manage_memory",
+        server,
+        action: (args) => args.action,
+        // For a briefing, `detail` is the escalation signal (core vs all).
+        engine: (args) =>
+          args.action === "briefing" ? (args.detail ?? "core") : null,
       },
     ),
   );

@@ -3,6 +3,7 @@ import * as v from "valibot";
 import { SearchToolInput } from "@sepia/shared";
 import { db } from "../db.ts";
 import {
+  MemoryError,
   recordTelemetrySafe,
   resolveSearchEngine,
   search,
@@ -28,42 +29,66 @@ export function registerSearchTools(server: McpServer<any, any>) {
         const user = server.ctx.custom?.user;
         if (!user) throw new Error("unauthenticated");
         const startedAt = Date.now();
-        const hits = await search(db(), user.id, args);
-        const summary = summarizeSearch(args.q, hits);
-        // Snippets only — the full stored body must not ride along on every hit.
-        const compactHits = hits.map((h) => ({
-          kind: h.kind,
-          id: h.id,
-          ...(h.name !== undefined ? { name: h.name } : {}),
-          type: h.type,
-          importance: h.importance,
-          updated_at: h.updated_at,
-          namespace: h.namespace,
-          snippet: h.snippet,
-          score: h.score,
-          matched_terms: h.matched_terms,
-        }));
-        const payload = { count: hits.length, ...summary, hits: compactHits };
-        recordTelemetrySafe(db(), {
-          ownerId: user.id,
-          sessionHash: await telemetrySession(server.ctx),
-          tool: "search",
-          // The engine ACTUALLY used, not the one requested: the server default can
-          // differ per call, and the A/B compares these values.
-          engine: resolveSearchEngine(args),
-          terms: summary.terms,
-          bestMatchedTerms: summary.best_matched_terms,
-          hitCount: hits.length,
-          latencyMs: Date.now() - startedAt,
-          // Real payload size the model receives, so cost is measured, not guessed.
-          resultChars: JSON.stringify(payload).length,
-          queryText: args.q,
-          hitIds: compactHits.map((h) => h.id),
-          // The call AS MADE (limit, precision dial, filters, requested engine) —
-          // never `q`, which is content and lives in queryText above.
-          options: searchOptions(args),
-        });
-        return payload;
+        try {
+          const hits = await search(db(), user.id, args);
+          const summary = summarizeSearch(args.q, hits);
+          // Snippets only — the full stored body must not ride along on every hit.
+          const compactHits = hits.map((h) => ({
+            kind: h.kind,
+            id: h.id,
+            ...(h.name !== undefined ? { name: h.name } : {}),
+            type: h.type,
+            importance: h.importance,
+            updated_at: h.updated_at,
+            namespace: h.namespace,
+            snippet: h.snippet,
+            score: h.score,
+            matched_terms: h.matched_terms,
+          }));
+          const payload = { count: hits.length, ...summary, hits: compactHits };
+          recordTelemetrySafe(db(), {
+            ownerId: user.id,
+            sessionHash: await telemetrySession(server.ctx),
+            tool: "search",
+            // The engine ACTUALLY used, not the one requested: the server default can
+            // differ per call, and the A/B compares these values.
+            engine: resolveSearchEngine(args),
+            terms: summary.terms,
+            bestMatchedTerms: summary.best_matched_terms,
+            hitCount: hits.length,
+            latencyMs: Date.now() - startedAt,
+            // Real payload size the model receives, so cost is measured, not guessed.
+            resultChars: JSON.stringify(payload).length,
+            queryText: args.q,
+            hitIds: compactHits.map((h) => h.id),
+            // The call AS MADE (limit, precision dial, filters, requested engine) —
+            // never `q`, which is content and lives in queryText above.
+            options: { ...searchOptions(args), outcome: "ok" },
+          });
+          return payload;
+        } catch (error) {
+          // Single error event here (safe carries no telemetry config for
+          // search, so successes above are never double-logged).
+          try {
+            recordTelemetrySafe(db(), {
+              ownerId: user.id,
+              sessionHash: await telemetrySession(server.ctx),
+              tool: "search",
+              engine: resolveSearchEngine(args),
+              latencyMs: Date.now() - startedAt,
+              resultChars: 0,
+              options: {
+                ...searchOptions(args),
+                outcome: "error",
+                error_code:
+                  error instanceof MemoryError ? error.code : "error",
+              },
+            });
+          } catch {
+            // Telemetry must never surface an error to the caller.
+          }
+          throw error;
+        }
       },
     ),
   );

@@ -6,10 +6,9 @@ import {
   createRelation,
   deleteRelation,
   listRelations,
-  recordTelemetrySafe,
   traverseGraph,
 } from "@sepia/shared";
-import { safe, SEPIA_ICON, telemetrySession } from "./util.ts";
+import { safe, SEPIA_ICON } from "./util.ts";
 
 export function registerRelationTools(server: McpServer<any, any>) {
   server.tool(
@@ -27,12 +26,6 @@ export function registerRelationTools(server: McpServer<any, any>) {
         const user = server.ctx.custom?.user;
         if (!user) throw new Error("unauthenticated");
         const sql = db();
-        recordTelemetrySafe(sql, {
-          ownerId: user.id,
-          sessionHash: await telemetrySession(server.ctx),
-          tool: "manage_relation",
-          action: args.action,
-        });
         switch (args.action) {
           case "create": {
             if (!args.relation)
@@ -78,6 +71,11 @@ export function registerRelationTools(server: McpServer<any, any>) {
             };
           }
         }
+      },
+      {
+        tool: "manage_relation",
+        server,
+        action: (args) => args.action,
       },
     ),
   );

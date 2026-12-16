@@ -276,6 +276,12 @@ export interface TelemetrySummary {
   searches: number;
   /** searches with a session hash — the only ones an outcome can be derived for */
   correlated_searches: number;
+  /**
+   * Whether loop/retry/briefing-before-work aggregates are trustworthy: true
+   * when there are no searches, or at least half are session-correlated.
+   * Below that coverage those metrics are unreliable and must be suppressed.
+   */
+  loop_metrics_reliable: boolean;
   zero_result: number;
   /** `zero_result` split by CAUSE — these three always sum to `zero_result`. */
   /** Nothing matched AND nothing narrowed the request: the real failure. */
@@ -315,6 +321,11 @@ export interface TelemetrySummary {
   latency_ms: { p50: number | null; p95: number | null };
   avg_result_chars: number | null;
   oldest: string | null;
+}
+
+/** Loop metrics need session correlation: trustworthy only at >=50% coverage (or no searches). */
+export function loopMetricsReliable(searches: number, correlated: number): boolean {
+  return searches === 0 || correlated / searches >= 0.5;
 }
 
 /** The aggregates that answer the questions telemetry exists for. */
@@ -456,13 +467,16 @@ export async function telemetrySummary(
   const numOrNull = (v: unknown): number | null =>
     v === null || v === undefined ? null : Number(v);
 
+  const searches = num(t.searches);
+  const correlatedSearches = num(t.correlated_searches);
   return {
     window_days: windowDays,
     tier: settings.tier,
     ttl_days: settings.ttlDays,
     events: num(t.events),
-    searches: num(t.searches),
-    correlated_searches: num(t.correlated_searches),
+    searches,
+    correlated_searches: correlatedSearches,
+    loop_metrics_reliable: loopMetricsReliable(searches, correlatedSearches),
     zero_result: num(t.zero_result),
     zero_bare: zeroByClass.get("bare") ?? 0,
     zero_precision: zeroByClass.get("precision") ?? 0,

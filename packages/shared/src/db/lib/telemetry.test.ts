@@ -46,6 +46,7 @@ import { telemetryEvents, users } from "../schema.ts";
 import { SearchInput } from "../../schemas.ts";
 import {
   PURGE_INTERVAL_MS,
+  loopMetricsReliable,
   maybePurgeExpiredTelemetry,
   recordTelemetry,
   searchOptions,
@@ -72,6 +73,22 @@ const ago = (minutes: number) =>
   new Date(Date.now() - minutes * 60_000).toISOString();
 
 const DEFAULT_LIMIT = 10;
+
+describe("loopMetricsReliable", () => {
+  test("no searches is trivially reliable", () => {
+    expect(loopMetricsReliable(0, 0)).toBe(true);
+  });
+
+  test("at least half correlated is reliable (50% inclusive)", () => {
+    expect(loopMetricsReliable(10, 5)).toBe(true);
+    expect(loopMetricsReliable(10, 10)).toBe(true);
+  });
+
+  test("below half correlated is unreliable", () => {
+    expect(loopMetricsReliable(10, 4)).toBe(false);
+    expect(loopMetricsReliable(16, 6)).toBe(false);
+  });
+});
 
 describe.skipIf(!hasDb)("telemetrySummary", () => {
   let conn: Db;
@@ -324,6 +341,17 @@ describe.skipIf(!hasDb)("telemetrySummary", () => {
     expect(s.coveraged_searches).toBe(15);
     expect(s.full_coverage).toBe(6);
     expect(s.avg_coverage).toBe(0.52); // 7.75 / 15
+  });
+
+  test("loop metrics are flagged unreliable below 50% correlation", async () => {
+    const s = await telemetrySummary(conn, ownerId, 30);
+    // 6 of 16 seeded searches carry a session (37.5%) — below the threshold,
+    // so repeated/chained/retried/briefing-before-work must not be trusted.
+    expect(s.correlated_searches).toBe(6);
+    expect(s.loop_metrics_reliable).toBe(false);
+    expect(s.loop_metrics_reliable).toBe(
+      loopMetricsReliable(s.searches, s.correlated_searches),
+    );
   });
 
   test("a retry counts only after an actual zero", async () => {
