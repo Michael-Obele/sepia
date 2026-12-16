@@ -378,6 +378,33 @@ describe.skipIf(!hasDb)("telemetrySummary", () => {
     expect(queries).not.toContain("sepia docs version manifest"); // J: 2/4
     expect(queries).not.toContain("deploy pipeline notes"); // F: 1/2
   });
+
+  test("error-outcome searches count in events but in no search aggregate", async () => {
+    const before = await telemetrySummary(conn, ownerId, 30);
+    await seed({
+      key: "error-row",
+      query: "boom query terms",
+      terms: 2,
+      best: 0,
+      hits: 0,
+      options: { limit: DEFAULT_LIMIT, outcome: "error", error_code: "x" },
+      session: "sess-error",
+      minutesAgo: 10,
+    });
+    const s = await telemetrySummary(conn, ownerId, 30);
+    expect(s.events).toBe(before.events + 1);
+    expect(s.searches).toBe(before.searches);
+    expect(s.correlated_searches).toBe(before.correlated_searches);
+    expect(s.zero_result).toBe(before.zero_result);
+    expect(s.zero_bare + s.zero_precision + s.zero_filtered + s.zero_unknown).toBe(s.zero_result);
+    expect(s.coveraged_searches).toBe(before.coveraged_searches);
+    expect(s.truncated).toBe(before.truncated);
+    expect(s.repeated).toBe(before.repeated);
+    expect(s.reformulated).toBe(before.reformulated);
+    expect(s.retried_after_zero).toBe(before.retried_after_zero);
+    expect(s.by_engine).toEqual(before.by_engine);
+    expect(s.briefing.sessions_started_work_first).toBe(before.briefing.sessions_started_work_first);
+  });
 });
 
 describe.skipIf(!hasDb)("recording", () => {

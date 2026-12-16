@@ -46,25 +46,31 @@ export function registerSearchTools(server: McpServer<any, any>) {
             matched_terms: h.matched_terms,
           }));
           const payload = { count: hits.length, ...summary, hits: compactHits };
-          recordTelemetrySafe(db(), {
-            ownerId: user.id,
-            sessionHash: await telemetrySession(server.ctx),
-            tool: "search",
-            // The engine ACTUALLY used, not the one requested: the server default can
-            // differ per call, and the A/B compares these values.
-            engine: resolveSearchEngine(args),
-            terms: summary.terms,
-            bestMatchedTerms: summary.best_matched_terms,
-            hitCount: hits.length,
-            latencyMs: Date.now() - startedAt,
-            // Real payload size the model receives, so cost is measured, not guessed.
-            resultChars: JSON.stringify(payload).length,
-            queryText: args.q,
-            hitIds: compactHits.map((h) => h.id),
-            // The call AS MADE (limit, precision dial, filters, requested engine) —
-            // never `q`, which is content and lives in queryText above.
-            options: { ...searchOptions(args), outcome: "ok" },
-          });
+          const latencyMs = Date.now() - startedAt;
+          const resultChars = JSON.stringify(payload, null, 2).length;
+          try {
+            recordTelemetrySafe(db(), {
+              ownerId: user.id,
+              sessionHash: await telemetrySession(server.ctx),
+              tool: "search",
+              // The engine ACTUALLY used, not the one requested: the server default can
+              // differ per call, and the A/B compares these values.
+              engine: resolveSearchEngine(args),
+              terms: summary.terms,
+              bestMatchedTerms: summary.best_matched_terms,
+              hitCount: hits.length,
+              latencyMs,
+              // Pretty-printed size safe() actually sends, so cost is measured.
+              resultChars,
+              queryText: args.q,
+              hitIds: compactHits.map((h) => h.id),
+              // The call AS MADE (limit, precision dial, filters, requested engine) —
+              // never `q`, which is content and lives in queryText above.
+              options: { ...searchOptions(args), outcome: "ok" },
+            });
+          } catch {
+            // Telemetry must never turn a successful search into an error.
+          }
           return payload;
         } catch (error) {
           // Single error event here (safe carries no telemetry config for

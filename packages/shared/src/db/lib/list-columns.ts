@@ -1,10 +1,7 @@
 import { entities, memories } from "../schema.ts";
 
 /**
- * Dashboard LIST views render only these columns. Detail reads use the
- * *_DETAIL_COLUMNS below: every normal column, still excluding the generated
- * tsvectors (measured 2026-10-02: `haystack_tsv` was 45kB of an 86kB
- * 50-row payload). Nothing outside raw-SQL BM25 reads the generated columns.
+ * Dashboard list/detail columns; generated tsvectors excluded everywhere.
  */
 export const ENTITY_LIST_COLUMNS = {
   id: entities.id,

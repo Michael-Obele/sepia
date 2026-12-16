@@ -29,7 +29,23 @@ export function registerSearchTools(
           min_terms: args.min_terms,
           engine: args.engine,
         });
-      return { count, terms, best_matched_terms, partial, hits: results };
+      // REST returns full rows; MCP hits are compact (hub shape, no content).
+      const hits = results.map((r) => {
+        const h = r as Record<string, unknown>;
+        return {
+          kind: h.kind,
+          id: h.id,
+          ...(h.name !== undefined ? { name: h.name } : {}),
+          type: h.type,
+          importance: h.importance,
+          updated_at: h.updated_at,
+          namespace: h.namespace,
+          snippet: h.snippet,
+          score: h.score,
+          matched_terms: h.matched_terms,
+        };
+      });
+      return { count, terms, best_matched_terms, partial, hits };
     }),
   );
 }

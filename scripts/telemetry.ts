@@ -185,7 +185,7 @@ switch (action) {
     if (!s.by_engine.length) console.log("    (no correlated searches yet)");
     for (const e of s.by_engine)
       console.log(
-        `    ${e.engine.padEnd(9)} searches=${e.searches} zero=${e.zero_result} repeated=${e.repeated} explicit=${e.explicit}` +
+        `    ${e.engine.padEnd(9)} searches=${e.searches} zero=${e.zero_result} repeated=${s.loop_metrics_reliable ? e.repeated : "—"} explicit=${e.explicit}` +
           (e.explicit
             ? "  ← self-selected, not comparable with default traffic"
             : ""),

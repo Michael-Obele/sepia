@@ -92,7 +92,10 @@ export function registerMemoryTools(
           });
           // G5: echo keyed by the DECLARED set — same shape as the hub.
           const { filters_applied, ignored } = echoQueryFilters(
-            args as Record<string, unknown>,
+            {
+              ...(args as Record<string, unknown>),
+              namespace: args.namespace ?? DEFAULT_NAMESPACE,
+            },
             MEMORY_QUERY_FILTERS,
             MemoryToolInput.entries,
           );

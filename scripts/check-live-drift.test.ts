@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import {
   compareDottedVersions,
   driftVerdict,
+  isDottedNumericVersion,
   resolveDriftBase,
 } from "./check-live-drift.ts";
 
@@ -36,6 +37,22 @@ describe("driftVerdict", () => {
   });
 });
 
+describe("isDottedNumericVersion", () => {
+  test("accepts dotted numeric versions", () => {
+    expect(isDottedNumericVersion("1.17.0")).toBe(true);
+    expect(isDottedNumericVersion("1.17")).toBe(true);
+    expect(isDottedNumericVersion("10.0.12")).toBe(true);
+  });
+
+  test("rejects undotted, suffixed, and non-numeric versions", () => {
+    expect(isDottedNumericVersion("1")).toBe(false);
+    expect(isDottedNumericVersion("")).toBe(false);
+    expect(isDottedNumericVersion("1.17.0-beta")).toBe(false);
+    expect(isDottedNumericVersion("v1.17.0")).toBe(false);
+    expect(isDottedNumericVersion("1..17")).toBe(false);
+  });
+});
+
 describe("resolveDriftBase", () => {
   test("first non-flag arg wins over the env var", () => {
     expect(
@@ -59,5 +76,15 @@ describe("resolveDriftBase", () => {
 
   test("defaults to the hosted server", () => {
     expect(resolveDriftBase([], {})).toBe("https://sepia.fly.dev");
+  });
+
+  test("empty-string arg or env counts as unset", () => {
+    expect(resolveDriftBase([""], {})).toBe("https://sepia.fly.dev");
+    expect(resolveDriftBase([], { SEPIA_BASE_URL: "" })).toBe(
+      "https://sepia.fly.dev",
+    );
+    expect(
+      resolveDriftBase([""], { SEPIA_BASE_URL: "https://example.test" }),
+    ).toBe("https://example.test");
   });
 });

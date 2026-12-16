@@ -371,59 +371,59 @@ describe.skipIf(!hasDb)("manage_memory MCP tool", () => {
 
   test("create honours the top-level namespace, not the nested default", async () => {
     await ensurePersonalNamespace();
-    const token = "top-level-ns-token-" + RUN;
+    const marker = "top-level-ns-marker-" + RUN;
     const created = await call({
       action: "create",
       namespace: NS,
-      memory: { content: token },
+      memory: { content: marker },
     });
     expect(created.memory?.namespace).toBe(NS);
-    const inNs = await call({ action: "query", namespace: NS, q: token });
+    const inNs = await call({ action: "query", namespace: NS, q: marker });
     expect(inNs.memories.length).toBe(1);
     const inPersonal = await call({
       action: "query",
       namespace: "personal",
-      q: token,
+      q: marker,
     });
     expect(inPersonal.memories.length).toBe(0);
     const inOther = await call({
       action: "query",
       namespace: OTHER_NS,
-      q: token,
+      q: marker,
     });
     expect(inOther.memories.length).toBe(0);
   });
 
   test("create still honours a nested memory.namespace (backwards compatibility)", async () => {
-    const token = "nested-ns-token-" + RUN;
+    const marker = "nested-ns-marker-" + RUN;
     const created = await call({
       action: "create",
-      memory: { content: token, namespace: OTHER_NS },
+      memory: { content: marker, namespace: OTHER_NS },
     });
     expect(created.memory?.namespace).toBe(OTHER_NS);
     const inOther = await call({
       action: "query",
       namespace: OTHER_NS,
-      q: token,
+      q: marker,
     });
     expect(inOther.memories.length).toBe(1);
   });
 
   test("conflicting top-level and nested namespaces error and write nothing", async () => {
-    const token = "conflict-ns-token-" + RUN;
+    const marker = "conflict-ns-marker-" + RUN;
     const text = await rawText({
       action: "create",
       namespace: NS,
-      memory: { content: token, namespace: OTHER_NS },
+      memory: { content: marker, namespace: OTHER_NS },
     });
     expect(text).toContain("invalid_input");
     expect(text).toContain(NS);
     expect(text).toContain(OTHER_NS);
-    const inNs = await call({ action: "query", namespace: NS, q: token });
+    const inNs = await call({ action: "query", namespace: NS, q: marker });
     const inOther = await call({
       action: "query",
       namespace: OTHER_NS,
-      q: token,
+      q: marker,
     });
     expect(inNs.memories.length).toBe(0);
     expect(inOther.memories.length).toBe(0);
@@ -431,43 +431,44 @@ describe.skipIf(!hasDb)("manage_memory MCP tool", () => {
 
   test("ingest honours the top-level namespace for the digest", async () => {
     await ensurePersonalNamespace();
-    const token = "ingest-top-token-" + RUN;
+    const marker = "ingest-top-marker-" + RUN;
     const conversationId = "conv-top-" + RUN;
     const result = await call({
       action: "ingest",
       namespace: NS,
       conversation: {
-        summary: token + " digest for routing test",
+        summary: marker + " digest for routing test",
         conversation_id: conversationId,
       },
     });
     expect(result.namespace).toBe(NS);
     expect(result.conversation_id).toBe(conversationId);
-    const inNs = await call({ action: "query", namespace: NS, q: token });
+    const inNs = await call({ action: "query", namespace: NS, q: marker });
     expect(inNs.memories.length).toBeGreaterThanOrEqual(1);
     const inPersonal = await call({
       action: "query",
       namespace: "personal",
-      q: token,
+      q: marker,
     });
     expect(inPersonal.memories.length).toBe(0);
   });
 
   test("query and briefing without a namespace still default to personal", async () => {
     const personalId = await ensurePersonalNamespace();
-    const token = "default-personal-token-" + RUN;
+    const marker = "default-personal-marker-" + RUN;
     await db().insert(memories).values({
       namespaceId: personalId,
-      content: token,
+      content: marker,
       importance: 0.8,
       type: "fact",
       tags: ["smoke"],
     });
     const queried = await call({ action: "query" });
+    expect(queried.filters_applied?.namespace).toBe("personal");
     const contents = (queried.memories as Array<{ content: string }>).map(
       (m) => m.content,
     );
-    expect(contents).toContain(token);
+    expect(contents).toContain(marker);
     // NS rows must not leak in — omitted namespace means personal, not all.
     expect(contents).not.toContain("cold starts in the deploy pipeline");
     const briefing = await call({ action: "briefing" });

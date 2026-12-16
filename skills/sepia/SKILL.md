@@ -64,8 +64,8 @@ Call `search` with 2–5 keywords from the request **before** you answer. Skip o
 for trivial chitchat. If it returns nothing, or `partial: true`, retry with ONE
 distinctive word before you conclude nothing exists — then say so. Never fabricate
 a memory. Cite what came from memory when it matters ("From your memory: ...").
-Search hits are snippets, not full content — fetch the full memory with
-`manage_memory action="get"` on the hit id when the snippet is not enough.
+Search hits are snippets — fetch memory hits via `manage_memory get`,
+entity hits via `manage_entity get`, when needed.
 
 If search is thin, `manage_relation action="traverse"` from the best entity pulls
 its neighbourhood.

@@ -38,7 +38,7 @@ jobs:
       # pattern layers do the work — which is exactly the layer that would have
       # caught the 2026-09-29 LEMONSQUEEZY_WEBHOOK_SECRET paste.
       - name: Parity + snapshot + docs + secret-leak tests
-        run: bun test scripts/filter-parity.test.ts scripts/docs-manifest.test.ts scripts/tool-schema-snapshot.test.ts scripts/no-secrets.test.ts scripts/tool-action-parity.test.ts scripts/check-live-drift.test.ts src/tools/action-coverage.test.ts src/tools/util.test.ts packages/sepia-mcp/src/tools/memory.test.ts
+        run: bun test scripts/filter-parity.test.ts scripts/docs-manifest.test.ts scripts/tool-schema-snapshot.test.ts scripts/no-secrets.test.ts scripts/tool-action-parity.test.ts scripts/check-live-drift.test.ts src/tools/action-coverage.test.ts src/tools/util.test.ts packages/sepia-mcp/src/tools/memory.test.ts packages/sepia-mcp/src/tools/search.test.ts
 
   integration:
     runs-on: ubuntu-latest

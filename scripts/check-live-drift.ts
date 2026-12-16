@@ -20,17 +20,29 @@ export function resolveDriftBase(
   argv: readonly string[],
   env: Record<string, string | undefined> = process.env,
 ): string {
-  const arg = argv.find((a) => !a.startsWith("-"));
-  const raw = arg ?? env.SEPIA_BASE_URL ?? "https://sepia.fly.dev";
-  return raw.replace(/\/+$/, "");
+  const arg = argv.find((a) => a !== "" && !a.startsWith("-"));
+  const raw = arg ?? (env.SEPIA_BASE_URL || "https://sepia.fly.dev");
+  return raw.replace(/\/+$/, "") || "https://sepia.fly.dev";
+}
+
+/** Dotted-numeric versions only: digits separated by at least one dot. */
+export function isDottedNumericVersion(v: string): boolean {
+  return /^\d+(\.\d+)+$/.test(v);
 }
 
 async function main(): Promise<number> {
+  if (!isDottedNumericVersion(DOCS_VERSION)) {
+    console.error(
+      "error: local DOCS_VERSION " + JSON.stringify(DOCS_VERSION) +
+        " is not a dotted-numeric version (expected digits separated by dots, e.g. 1.17.0)",
+    );
+    return 1;
+  }
   const base = resolveDriftBase(process.argv.slice(2));
   const url = base + "/version";
   let served: string;
   try {
-    const res = await fetch(url);
+    const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
     if (!res.ok) {
       console.error("error: GET " + url + " returned " + res.status);
       return 1;
@@ -38,6 +50,13 @@ async function main(): Promise<number> {
     const body = (await res.json()) as { docs_version?: unknown };
     if (typeof body.docs_version !== "string" || !body.docs_version) {
       console.error("error: " + url + " did not return a docs_version string");
+      return 1;
+    }
+    if (!isDottedNumericVersion(body.docs_version)) {
+      console.error(
+        "error: served docs_version " + JSON.stringify(body.docs_version) +
+          " is not a dotted-numeric version (expected digits separated by dots, e.g. 1.17.0)",
+      );
       return 1;
     }
     served = body.docs_version;

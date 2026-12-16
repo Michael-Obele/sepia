@@ -109,7 +109,10 @@ export function registerMemoryTools(server: McpServer<any, any>) {
             // filter shows as null instead of looking applied. `ignored` names
             // present-but-inapplicable params (wrong-action class).
             const { filters_applied, ignored } = echoQueryFilters(
-              args as Record<string, unknown>,
+              {
+                ...(args as Record<string, unknown>),
+                namespace: args.namespace ?? DEFAULT_NAMESPACE,
+              },
               MEMORY_QUERY_FILTERS,
               MemoryToolInput.entries,
             );

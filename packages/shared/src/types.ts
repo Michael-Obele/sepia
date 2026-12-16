@@ -50,8 +50,9 @@ EVERY TURN — RECALL
 Call search with 2-5 keywords from the request BEFORE you answer. Skip only for trivial chitchat.
 Zero hits, or partial:true, means retry with ONE distinctive word before concluding nothing exists
 — then say so. Never fabricate a memory. Cite what came from memory when it matters.
-Search hits carry snippets, not full content — fetch the full memory with
-manage_memory action="get" on the hit id when the snippet is not enough.
+Search hits carry snippets, not full content — fetch memory hits with
+manage_memory action="get" and entity hits with manage_entity action="get"
+on the hit id when the snippet is not enough.
 identical results for different q values means the filter was NOT applied: check
 filters_applied / ignored_args before blaming ranking.
 
@@ -92,8 +93,8 @@ manage_memory create/ingest; nested is an alias, conflicts error. "personal" is 
 cross-project bucket and the only namespace on the free plan. A plan_limit error
 means continue in "personal" — do not retry.
 
-Every turn: search with 2-5 keywords before you answer (hits are snippets — get the full
-memory by id when needed); persist durable facts,
+Every turn: search with 2-5 keywords before you answer (hits are snippets — fetch memory
+hits via manage_memory get, entity hits via manage_entity get); persist durable facts,
 decisions and corrections in the same turn, after searching for an existing
 memory to update. Tag a rule "always" only when it applies in every repo and every
 session.

@@ -340,22 +340,22 @@ export async function telemetrySummary(
   const totals = await db.execute(sql`
     SELECT
       count(*)::int AS events,
-      count(*) FILTER (WHERE tool = 'search')::int AS searches,
-      count(*) FILTER (WHERE tool = 'search' AND session_hash IS NOT NULL)::int
+      count(*) FILTER (WHERE tool = 'search' AND (options->>'outcome' IS DISTINCT FROM 'error'))::int AS searches,
+      count(*) FILTER (WHERE tool = 'search' AND (options->>'outcome' IS DISTINCT FROM 'error') AND session_hash IS NOT NULL)::int
         AS correlated_searches,
-      count(*) FILTER (WHERE tool = 'search' AND terms > 0 AND hit_count = 0)::int
+      count(*) FILTER (WHERE tool = 'search' AND (options->>'outcome' IS DISTINCT FROM 'error') AND terms > 0 AND hit_count = 0)::int
         AS zero_result,
-      count(*) FILTER (WHERE tool = 'search' AND terms > 0)::int
+      count(*) FILTER (WHERE tool = 'search' AND (options->>'outcome' IS DISTINCT FROM 'error') AND terms > 0)::int
         AS coveraged_searches,
       count(*) FILTER (
-        WHERE tool = 'search' AND terms > 0 AND best_matched_terms = terms
+        WHERE tool = 'search' AND (options->>'outcome' IS DISTINCT FROM 'error') AND terms > 0 AND best_matched_terms = terms
       )::int AS full_coverage,
       count(*) FILTER (
-        WHERE tool = 'search'
+        WHERE tool = 'search' AND (options->>'outcome' IS DISTINCT FROM 'error')
           AND hit_count >= coalesce((options->>'limit')::int, 10)
       )::int AS truncated,
       avg(best_matched_terms::numeric / terms)
-        FILTER (WHERE tool = 'search' AND terms > 0) AS avg_coverage,
+        FILTER (WHERE tool = 'search' AND (options->>'outcome' IS DISTINCT FROM 'error') AND terms > 0) AS avg_coverage,
       count(DISTINCT query_fingerprint)::int AS distinct_queries,
       percentile_disc(0.5) WITHIN GROUP (ORDER BY latency_ms) AS p50,
       percentile_disc(0.95) WITHIN GROUP (ORDER BY latency_ms) AS p95,
@@ -383,6 +383,7 @@ export async function telemetrySummary(
            count(*)::int AS n
       FROM ${telemetryEvents}
      WHERE owner_id = ${ownerId} AND tool = 'search'
+       AND (options->>'outcome' IS DISTINCT FROM 'error')
        AND terms > 0 AND hit_count = 0 AND created_at > ${window}
      GROUP BY 1
   `);
@@ -403,6 +404,7 @@ export async function telemetrySummary(
              LEAD(query_fingerprint) OVER w AS next_fp
         FROM ${telemetryEvents}
        WHERE owner_id = ${ownerId} AND tool = 'search'
+         AND (options->>'outcome' IS DISTINCT FROM 'error')
          AND session_hash IS NOT NULL AND created_at > ${window}
       WINDOW w AS (PARTITION BY session_hash ORDER BY created_at)
     )
@@ -427,7 +429,8 @@ export async function telemetrySummary(
              (options->>'engine') IS NOT NULL AS explicit_requested,
              LEAD(query_fingerprint) OVER w AS next_fp
         FROM ${telemetryEvents}
-       WHERE owner_id = ${ownerId} AND tool = 'search' AND session_hash IS NOT NULL
+       WHERE owner_id = ${ownerId} AND tool = 'search'
+         AND (options->>'outcome' IS DISTINCT FROM 'error') AND session_hash IS NOT NULL
          AND created_at > ${window}
       WINDOW w AS (PARTITION BY session_hash ORDER BY created_at)
     )
@@ -444,7 +447,7 @@ export async function telemetrySummary(
       SELECT session_hash,
              bool_or(tool = 'manage_memory' AND action = 'briefing') AS called,
              bool_or(
-               (tool = 'search')
+               (tool = 'search' AND (options->>'outcome' IS DISTINCT FROM 'error'))
                OR (tool = 'manage_memory' AND action IN ('create','update','batch_update','ingest'))
              ) AS worked
         FROM ${telemetryEvents}

@@ -300,7 +300,8 @@ export interface MemoryQueryFilters {
 
 /**
  * Shared filter assembly. `namespaceMatch` is the caller's predicate:
- * `queryMemories` resolves name → id, `queryMemoryList` inlines a subquery.
+ * `queryMemories` uses `namespaceNameMatch` and batches the existence
+ * lookup with the read; the dashboard paths inline the same subquery.
  */
 function memoryConditions(
   ownerId: string,

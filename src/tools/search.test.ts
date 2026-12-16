@@ -33,8 +33,8 @@ const hasDb = Boolean(process.env.DATABASE_URL);
 const RUN = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 const OWNER_EMAIL = `tool-suite+${RUN}@sepia.test`;
 const NS = `tool-suite-${RUN}`;
-const LONG_TOKEN = "compactpayloadtoken";
-const LONG_BODY = `${LONG_TOKEN} ${"filler ".repeat(580)}${LONG_TOKEN}`;
+const LONG_MARKER = "compactpayloadtoken";
+const LONG_BODY = `${LONG_MARKER} ${"filler ".repeat(580)}${LONG_MARKER}`;
 const SETUP_TIMEOUT_MS = 60_000;
 const TEST_TIMEOUT_MS = 30_000;
 
@@ -162,7 +162,7 @@ describe.skipIf(!hasDb)("search MCP tool", () => {
   });
 
   test("hits are compact: no full content and the payload stays small", async () => {
-    const raw = await rawText({ q: LONG_TOKEN, namespace: NS, limit: 1 });
+    const raw = await rawText({ q: LONG_MARKER, namespace: NS, limit: 1 });
     const result = JSON.parse(raw) as ToolResult;
     expect(result.count).toBe(1);
     expect(result.hits[0]?.kind).toBe("memory");

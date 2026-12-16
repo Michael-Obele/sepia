@@ -1,8 +1,5 @@
 /**
- * DB-free tests for the stdio `manage_memory` namespace routing: the real
- * tool is registered against a stub server, driven through the real tmcp
- * validation path (`~standard.validate`), with a fake client recording calls.
- * Mirrors the hub's src/tools/memory.test.ts capture pattern.
+ * DB-free stdio manage_memory routing tests (stub server + fake client).
  */
 import { beforeEach, describe, expect, test } from "bun:test";
 import type { McpServer } from "tmcp";
@@ -170,6 +167,47 @@ describe("stdio manage_memory namespace routing", () => {
     const outcome = await invoke({ action: "query" });
     expect(outcome.isError).toBe(false);
     expect(queryCalls[0]?.namespace).toBe("personal");
+    const parsed = JSON.parse(outcome.text) as {
+      filters_applied?: Record<string, unknown>;
+    };
+    expect(parsed.filters_applied?.namespace).toBe("personal");
+  });
+
+  test("create with equal top-level and nested namespaces forwards it", async () => {
+    const outcome = await invoke({
+      action: "create",
+      namespace: "samens",
+      memory: { content: "hello equal", namespace: "samens" },
+    });
+    expect(outcome.isError).toBe(false);
+    expect(createCalls[0]?.namespace).toBe("samens");
+  });
+
+  test("ingest honours a nested-only conversation.namespace", async () => {
+    const outcome = await invoke({
+      action: "ingest",
+      conversation: {
+        summary: "digest",
+        conversation_id: "conv-2",
+        namespace: "nestedns",
+      },
+    });
+    expect(outcome.isError).toBe(false);
+    expect(ingestCalls[0]?.namespace).toBe("nestedns");
+  });
+
+  test("query and briefing forward an explicit namespace verbatim", async () => {
+    const q = await invoke({ action: "query", namespace: "explicitns", q: "x" });
+    expect(q.isError).toBe(false);
+    expect(queryCalls[0]?.namespace).toBe("explicitns");
+    expect(queryCalls[0]?.q).toBe("x");
+    const parsed = JSON.parse(q.text) as {
+      filters_applied?: Record<string, unknown>;
+    };
+    expect(parsed.filters_applied?.namespace).toBe("explicitns");
+    const b = await invoke({ action: "briefing", namespace: "explicitns" });
+    expect(b.isError).toBe(false);
+    expect(briefingCalls[0]?.namespace).toBe("explicitns");
   });
 
   test("briefing without a namespace defaults to personal", async () => {
@@ -180,6 +218,7 @@ describe("stdio manage_memory namespace routing", () => {
 
   test("unknown action still fails validation and calls nothing", async () => {
     const outcome = await invoke({ action: "bogus" });
+    expect(outcome.isError).toBe(true);
     expect(outcome.text).toContain("validation_issues");
     expect(createCalls).toHaveLength(0);
     expect(ingestCalls).toHaveLength(0);
