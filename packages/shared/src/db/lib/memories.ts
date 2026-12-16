@@ -5,7 +5,6 @@ import {
   and,
   desc,
   eq,
-  getTableColumns,
   gte,
   ilike,
   inArray,
@@ -32,7 +31,11 @@ import {
   type BriefingDetail,
 } from "../../types.ts";
 import { escapeLike, matchesAllTerms, resolveNamespaceId } from "./util.ts";
-import { MEMORY_DIGEST_COLUMNS, MEMORY_LIST_COLUMNS } from "./list-columns.ts";
+import {
+  MEMORY_DETAIL_COLUMNS,
+  MEMORY_DIGEST_COLUMNS,
+  MEMORY_LIST_COLUMNS,
+} from "./list-columns.ts";
 import { assertMemoryQuota } from "./plans.ts";
 
 export interface MemoryCreate {
@@ -70,7 +73,10 @@ export async function createMemory(
   source?: string,
   plan?: string | null,
 ): Promise<
-  | (Memory & { namespace: string; redacted_accounts?: number })
+  | (Omit<Memory, "contentTsv"> & {
+      namespace: string;
+      redacted_accounts?: number;
+    })
   | undefined
 > {
   await assertMemoryQuota(db, ownerId, plan);
@@ -134,7 +140,7 @@ export async function createMemory(
 
   const rows = await db
     .select({
-      ...getTableColumns(memories),
+      ...MEMORY_DETAIL_COLUMNS,
       namespace: namespaces.name,
     })
     .from(memories)
@@ -152,7 +158,7 @@ export async function createMemory(
 export function memoryDetailQuery(db: Db, ownerId: string, id: string) {
   return db
     .select({
-      ...getTableColumns(memories),
+      ...MEMORY_DETAIL_COLUMNS,
       namespace: namespaces.name,
     })
     .from(memories)
@@ -345,7 +351,7 @@ export async function queryMemories(
   const offset = Math.max(filters.offset ?? 0, 0);
   return db
     .select({
-      ...getTableColumns(memories),
+      ...MEMORY_DETAIL_COLUMNS,
       namespace: namespaces.name,
     })
     .from(memories)

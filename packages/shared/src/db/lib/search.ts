@@ -1,6 +1,6 @@
 import type { Db } from "../client.ts";
 import { SEARCH_LIMIT_MAX, type SearchEngine } from "../../types.ts";
-import { and, desc, eq, getTableColumns, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, sql, type SQL } from "drizzle-orm";
 import { entities, memories, namespaces } from "../schema.ts";
 import {
   escapeLike,
@@ -10,6 +10,10 @@ import {
   resolveNamespaceId,
   textArray,
 } from "./util.ts";
+import {
+  ENTITY_DETAIL_COLUMNS,
+  MEMORY_DETAIL_COLUMNS,
+} from "./list-columns.ts";
 /**
  * `coverage` = substring, coverage-first. `bm25` = the generated tsvector columns,
  * prefix-aware. Explicit option wins, then `SEARCH_ENGINE`, then coverage: bm25 is a
@@ -156,7 +160,7 @@ export async function search(
     const [memoriesRows, entitiesRows] = await Promise.all([
       db
         .select({
-          ...getTableColumns(memories),
+          ...MEMORY_DETAIL_COLUMNS,
           namespace: namespaces.name,
         })
         .from(memories)
@@ -166,7 +170,7 @@ export async function search(
         .limit(limit),
       db
         .select({
-          ...getTableColumns(entities),
+          ...ENTITY_DETAIL_COLUMNS,
           namespace: namespaces.name,
         })
         .from(entities)

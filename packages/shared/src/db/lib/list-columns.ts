@@ -1,10 +1,10 @@
 import { entities, memories } from "../schema.ts";
 
 /**
- * Only the columns the dashboard LIST views render. The generated BM25 columns are excluded:
- * no app code reads them, but `getTableColumns()` drags them into every select — measured
- * 2026-10-02, `haystack_tsv` was 45kB of an 86kB 50-row payload, ~250ms (562ms → 320ms).
- * MCP/REST/export keep the full row; changing that would change the MCP contract.
+ * Dashboard LIST views render only these columns. Detail reads use the
+ * *_DETAIL_COLUMNS below: every normal column, still excluding the generated
+ * tsvectors (measured 2026-10-02: `haystack_tsv` was 45kB of an 86kB
+ * 50-row payload). Nothing outside raw-SQL BM25 reads the generated columns.
  */
 export const ENTITY_LIST_COLUMNS = {
   id: entities.id,
@@ -24,6 +24,34 @@ export const MEMORY_LIST_COLUMNS = {
   tags: memories.tags,
   archived: memories.archived,
   updatedAt: memories.updatedAt,
+} as const;
+
+export const ENTITY_DETAIL_COLUMNS = {
+  id: entities.id,
+  namespaceId: entities.namespaceId,
+  name: entities.name,
+  type: entities.type,
+  summary: entities.summary,
+  metadata: entities.metadata,
+  importance: entities.importance,
+  accessCount: entities.accessCount,
+  tags: entities.tags,
+  createdAt: entities.createdAt,
+  updatedAt: entities.updatedAt,
+} as const;
+
+export const MEMORY_DETAIL_COLUMNS = {
+  id: memories.id,
+  namespaceId: memories.namespaceId,
+  content: memories.content,
+  type: memories.type,
+  importance: memories.importance,
+  source: memories.source,
+  metadata: memories.metadata,
+  tags: memories.tags,
+  createdAt: memories.createdAt,
+  updatedAt: memories.updatedAt,
+  archived: memories.archived,
 } as const;
 
 /**

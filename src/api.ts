@@ -611,6 +611,8 @@ export async function handleApi(
       const startedAt = Date.now();
       const results = await search(sql, ownerId, input);
       const summary = summarizeSearch(input.q, results);
+      // REST keeps the full results shape; telemetry measures this exact body.
+      const responseBody = { count: results.length, ...summary, results };
       // There is no MCP session on the REST path, so this is logged as
       // UNCORRELATED rather than bucketed into a synthetic one — the summary
       // reports how much of the data is correlated instead of faking it.
@@ -623,21 +625,13 @@ export async function handleApi(
         bestMatchedTerms: summary.best_matched_terms,
         hitCount: results.length,
         latencyMs: Date.now() - startedAt,
-        resultChars: results.reduce((n, h) => n + (h.snippet?.length ?? 0), 0),
+        resultChars: JSON.stringify(responseBody).length,
         queryText: input.q,
         hitIds: results.map((h) => h.id),
         // Same shape as the MCP writer: structural call parameters only.
         options: searchOptions(input),
       });
-      return json(
-        {
-          count: results.length,
-          ...summary,
-          results,
-        },
-        200,
-        cors,
-      );
+      return json(responseBody, 200, cors);
     }
 
     // ── Telemetry (opt-in, OFF by default; the owner's own data) ──────────

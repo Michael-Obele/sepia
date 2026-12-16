@@ -194,6 +194,17 @@ describe.skipIf(!hasDb)("manage_memory MCP tool", () => {
     expect(result.memories.length).toBe(2);
   });
 
+  test("query results do not include generated tsvector columns", async () => {
+    const raw = await rawText({ action: "query", namespace: NS });
+    expect(raw).not.toContain("contentTsv");
+    expect(raw).not.toContain("haystackTsv");
+    const result = JSON.parse(raw) as QueryResult;
+    expect(result.memories.length).toBeGreaterThan(0);
+    for (const row of result.memories as Array<Record<string, unknown>>) {
+      expect(Object.keys(row)).not.toContain("contentTsv");
+    }
+  });
+
   // ── G4: every declared filter must actually filter ───────────────────────
   // Driven by the DECLARED set (not schema keys). Each case pairs a value
   // that must exclude everything against a control that must not.

@@ -33,6 +33,8 @@ const hasDb = Boolean(process.env.DATABASE_URL);
 const RUN = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 const OWNER_EMAIL = `tool-suite+${RUN}@sepia.test`;
 const NS = `tool-suite-${RUN}`;
+const LONG_TOKEN = "compactpayloadtoken";
+const LONG_BODY = `${LONG_TOKEN} ${"filler ".repeat(580)}${LONG_TOKEN}`;
 const SETUP_TIMEOUT_MS = 60_000;
 const TEST_TIMEOUT_MS = 30_000;
 
@@ -99,6 +101,11 @@ describe.skipIf(!hasDb)("search MCP tool", () => {
       content: "cold starts in the deploy pipeline",
       importance: 0.8,
     });
+    await conn.insert(memories).values({
+      namespaceId: String(ns!.id),
+      content: LONG_BODY,
+      importance: 0.9,
+    });
 
     // Register the REAL tool against a stub that captures the handler; the
     // handler reads the caller from `server.ctx.custom.user`.
@@ -152,6 +159,16 @@ describe.skipIf(!hasDb)("search MCP tool", () => {
     // A typo'd namespace must not read as "no memories exist".
     const text = await rawText({ q: "cold", namespace: "no-such-namespace" });
     expect(text).toContain("namespace_not_found");
+  });
+
+  test("hits are compact: no full content and the payload stays small", async () => {
+    const raw = await rawText({ q: LONG_TOKEN, namespace: NS, limit: 1 });
+    const result = JSON.parse(raw) as ToolResult;
+    expect(result.count).toBe(1);
+    expect(result.hits[0]?.kind).toBe("memory");
+    expect(Object.keys(result.hits[0] ?? {})).not.toContain("content");
+    expect(raw).not.toContain(LONG_BODY);
+    expect(raw.length).toBeLessThan(6000);
   });
 
   test("an unauthenticated call fails instead of returning data", async () => {

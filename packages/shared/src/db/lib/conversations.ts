@@ -1,5 +1,5 @@
 import type { Db } from "../client.ts";
-import { and, desc, eq, getTableColumns, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import {
   entities,
@@ -10,6 +10,7 @@ import {
 import { normalizeEntityType, normalizeTags } from "../../types.ts";
 import { resolveNamespaceId } from "./util.ts";
 import { applyAccountRedactions, findForeignAccountEmails } from "./redact.ts";
+import { MEMORY_DETAIL_COLUMNS } from "./list-columns.ts";
 
 export interface ConversationEntityInput {
   name: string;
@@ -292,7 +293,7 @@ export async function getConversation(
   }
   return db
     .select({
-      ...getTableColumns(memories),
+      ...MEMORY_DETAIL_COLUMNS,
       namespace: namespaces.name,
     })
     .from(memories)

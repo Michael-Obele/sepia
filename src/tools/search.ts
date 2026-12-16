@@ -30,6 +30,20 @@ export function registerSearchTools(server: McpServer<any, any>) {
         const startedAt = Date.now();
         const hits = await search(db(), user.id, args);
         const summary = summarizeSearch(args.q, hits);
+        // Snippets only — the full stored body must not ride along on every hit.
+        const compactHits = hits.map((h) => ({
+          kind: h.kind,
+          id: h.id,
+          ...(h.name !== undefined ? { name: h.name } : {}),
+          type: h.type,
+          importance: h.importance,
+          updated_at: h.updated_at,
+          namespace: h.namespace,
+          snippet: h.snippet,
+          score: h.score,
+          matched_terms: h.matched_terms,
+        }));
+        const payload = { count: hits.length, ...summary, hits: compactHits };
         recordTelemetrySafe(db(), {
           ownerId: user.id,
           sessionHash: await telemetrySession(server.ctx),
@@ -41,15 +55,15 @@ export function registerSearchTools(server: McpServer<any, any>) {
           bestMatchedTerms: summary.best_matched_terms,
           hitCount: hits.length,
           latencyMs: Date.now() - startedAt,
-          // What the model actually receives, so cost is measured, not guessed.
-          resultChars: hits.reduce((n, h) => n + (h.snippet?.length ?? 0), 0),
+          // Real payload size the model receives, so cost is measured, not guessed.
+          resultChars: JSON.stringify(payload).length,
           queryText: args.q,
-          hitIds: hits.map((h) => h.id),
+          hitIds: compactHits.map((h) => h.id),
           // The call AS MADE (limit, precision dial, filters, requested engine) —
           // never `q`, which is content and lives in queryText above.
           options: searchOptions(args),
         });
-        return { count: hits.length, ...summary, hits };
+        return payload;
       },
     ),
   );

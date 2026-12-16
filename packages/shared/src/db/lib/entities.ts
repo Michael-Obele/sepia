@@ -4,7 +4,6 @@ import {
   and,
   desc,
   eq,
-  getTableColumns,
   ilike,
   inArray,
   ne,
@@ -21,7 +20,11 @@ import {
 import { normalizeEntityType, normalizeTags } from "../../types.ts";
 import { escapeLike, matchesAllTerms, resolveNamespaceId } from "./util.ts";
 import { redactForeignAccounts } from "./redact.ts";
-import { ENTITY_LIST_COLUMNS } from "./list-columns.ts";
+import {
+  ENTITY_DETAIL_COLUMNS,
+  ENTITY_LIST_COLUMNS,
+  MEMORY_DETAIL_COLUMNS,
+} from "./list-columns.ts";
 
 export interface EntityCreate {
   name: string;
@@ -115,13 +118,13 @@ export async function createEntity(
   ownerId: string,
   namespaceName: string,
   input: EntityCreate,
-): Promise<Entity | undefined> {
+): Promise<Omit<Entity, "haystackTsv"> | undefined> {
   const namespaceId = await resolveNamespaceId(db, ownerId, namespaceName);
   const normalized = normalizeTypeAndTags({
     type: input.type,
     tags: input.tags ?? [],
   });
-  let rows: Entity[];
+  let rows: Omit<Entity, "haystackTsv">[];
   try {
     rows = await db
       .insert(entities)
@@ -140,7 +143,7 @@ export async function createEntity(
         importance: input.importance ?? 0.5,
         tags: normalized.tags ?? [],
       })
-      .returning();
+      .returning(ENTITY_DETAIL_COLUMNS);
   } catch (error) {
     if (isUniqueViolation(error, ENTITY_NAME_KEY)) {
       throw await entityNameTaken(db, namespaceId, input.name);
@@ -154,7 +157,7 @@ export async function createEntity(
 export async function getEntity(db: Db, ownerId: string, id: string) {
   const entityRows = await db
     .select({
-      ...getTableColumns(entities),
+      ...ENTITY_DETAIL_COLUMNS,
       namespace: namespaces.name,
     })
     .from(entities)
@@ -172,7 +175,7 @@ export async function getEntity(db: Db, ownerId: string, id: string) {
 
   const [memoriesRows, relationsOut, relationsIn] = await Promise.all([
     db
-      .select({ ...getTableColumns(memories) })
+      .select({ ...MEMORY_DETAIL_COLUMNS })
       .from(memories)
       .innerJoin(memoryEntityLinks, eq(memoryEntityLinks.memoryId, memories.id))
       .where(
@@ -252,13 +255,13 @@ export async function updateEntity(
     .select({ id: namespaces.id })
     .from(namespaces)
     .where(eq(namespaces.ownerId, ownerId));
-  let rows: Entity[];
+  let rows: Omit<Entity, "haystackTsv">[];
   try {
     rows = await db
       .update(entities)
       .set({ ...sets, ...normalized, updatedAt: sql`now()` })
       .where(and(eq(entities.id, id), inArray(entities.namespaceId, owned)))
-      .returning();
+      .returning(ENTITY_DETAIL_COLUMNS);
   } catch (error) {
     if (
       isUniqueViolation(error, ENTITY_NAME_KEY) &&
@@ -358,7 +361,7 @@ export async function findEntities(
       : undefined;
   return db
     .select({
-      ...getTableColumns(entities),
+      ...ENTITY_DETAIL_COLUMNS,
       namespace: namespaces.name,
     })
     .from(entities)
