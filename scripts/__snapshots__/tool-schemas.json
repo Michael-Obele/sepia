@@ -393,7 +393,7 @@
           },
           "namespace": {
             "type": "string",
-            "default": "personal"
+            "description": "Alias for the top-level namespace when calling manage_memory create; a conflicting top-level and nested namespace is an error"
           },
           "entity_ids": {
             "type": "array",
@@ -606,7 +606,7 @@
           },
           "namespace": {
             "type": "string",
-            "default": "personal"
+            "description": "Alias for the top-level namespace when calling manage_memory ingest; a conflicting top-level and nested namespace is an error"
           },
           "tags": {
             "type": "array",
@@ -636,8 +636,7 @@
       },
       "namespace": {
         "type": "string",
-        "description": "query: namespace filter (default 'personal')",
-        "default": "personal"
+        "description": "The canonical namespace for the call, including create and ingest (a conflicting nested namespace is an error); for query and briefing, defaults to 'personal' when omitted"
       },
       "importance_min": {
         "type": "number",

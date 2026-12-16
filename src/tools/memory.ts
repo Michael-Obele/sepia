@@ -5,17 +5,33 @@ import { db } from "../db.ts";
 import {
   batchUpdateMemories,
   createMemory,
+  DEFAULT_NAMESPACE,
   deleteMemory,
   echoQueryFilters,
   getBriefing,
   getMemory,
   ingestConversation,
   MEMORY_QUERY_FILTERS,
+  MemoryError,
   queryMemories,
   recordTelemetrySafe,
   updateMemory,
 } from "@sepia/shared";
 import { safe, SEPIA_ICON, telemetrySession } from "./util.ts";
+
+/** Top-level namespace is canonical; nested is a legacy alias. Both differing = caller error. */
+function resolveNamespace(
+  topLevel: string | undefined,
+  nested: string | undefined,
+): string {
+  if (topLevel !== undefined && nested !== undefined && topLevel !== nested) {
+    throw new MemoryError(
+      "invalid_input",
+      `conflicting namespaces: top-level namespace '${topLevel}' does not match nested namespace '${nested}' — pass only one`,
+    );
+  }
+  return topLevel ?? nested ?? DEFAULT_NAMESPACE;
+}
 
 export function registerMemoryTools(server: McpServer<any, any>) {
   server.tool(
@@ -51,7 +67,13 @@ export function registerMemoryTools(server: McpServer<any, any>) {
               memory: await createMemory(
                 sql,
                 user.id,
-                args.memory,
+                {
+                  ...args.memory,
+                  namespace: resolveNamespace(
+                    args.namespace,
+                    args.memory.namespace,
+                  ),
+                },
                 source,
                 user.plan,
               ),
@@ -82,7 +104,7 @@ export function registerMemoryTools(server: McpServer<any, any>) {
           case "query": {
             const memories = await queryMemories(sql, user.id, {
               type: args.type,
-              namespace: args.namespace,
+              namespace: args.namespace ?? DEFAULT_NAMESPACE,
               importance_min: args.importance_min,
               archived: args.archived,
               tags: args.tags,
@@ -112,7 +134,7 @@ export function registerMemoryTools(server: McpServer<any, any>) {
             return {
               action: "briefing",
               ...(await getBriefing(sql, user.id, {
-                namespace: args.namespace,
+                namespace: args.namespace ?? DEFAULT_NAMESPACE,
                 detail: args.detail,
                 max_chars: args.max_chars,
               })),
@@ -145,7 +167,13 @@ export function registerMemoryTools(server: McpServer<any, any>) {
               ...(await ingestConversation(
                 sql,
                 user.id,
-                args.conversation,
+                {
+                  ...args.conversation,
+                  namespace: resolveNamespace(
+                    args.namespace,
+                    args.conversation.namespace,
+                  ),
+                },
                 source,
               )),
             };

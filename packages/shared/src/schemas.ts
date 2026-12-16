@@ -123,7 +123,14 @@ export const MemoryInput = v.object({
     ),
     DEFAULT_IMPORTANCE,
   ),
-  namespace: v.optional(v.string(), DEFAULT_NAMESPACE),
+  namespace: v.optional(
+    v.pipe(
+      v.string(),
+      v.description(
+        "Alias for the top-level namespace when calling manage_memory create; a conflicting top-level and nested namespace is an error",
+      ),
+    ),
+  ),
   entity_ids: v.optional(
     v.pipe(
       v.array(uuidSchema),
@@ -290,7 +297,14 @@ export const ConversationInput = v.object({
    * mechanism). Stored in digest metadata, excluded from search.
    */
   transcript: v.optional(v.pipe(v.string(), v.maxLength(100_000))),
-  namespace: v.optional(v.string(), DEFAULT_NAMESPACE),
+  namespace: v.optional(
+    v.pipe(
+      v.string(),
+      v.description(
+        "Alias for the top-level namespace when calling manage_memory ingest; a conflicting top-level and nested namespace is an error",
+      ),
+    ),
+  ),
   /** Topic tags (e.g. auth, migration). `conversation` is added automatically. */
   tags: v.optional(tagsSchema, []),
 });
@@ -635,9 +649,10 @@ export const MemoryToolInput = v.looseObject({
   namespace: v.optional(
     v.pipe(
       v.string(),
-      v.description("query: namespace filter (default 'personal')"),
+      v.description(
+        "The canonical namespace for the call, including create and ingest (a conflicting nested namespace is an error); for query and briefing, defaults to 'personal' when omitted",
+      ),
     ),
-    DEFAULT_NAMESPACE,
   ),
   importance_min: v.optional(
     v.pipe(importanceSchema, v.description("query: minimum importance (0-1)")),
