@@ -39,6 +39,11 @@ export function safe<Schema extends { entries: Record<string, unknown> }, T>(
   return async (args: T) => {
     try {
       const value = await handler(args);
+      // A switch with no matching case resolves to undefined — that is a
+      // handler bug, not a result. Throwing here turns it into a clean
+      // [invalid_input] tool error instead of malformed success content.
+      if (value === undefined)
+        throw new MemoryError("invalid_input", "tool handler returned no result");
       const sent =
         args && typeof args === "object" ? Object.keys(args as object) : [];
       const ignored = sent.filter((k) => !declared.has(k));

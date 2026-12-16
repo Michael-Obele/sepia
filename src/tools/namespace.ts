@@ -1,13 +1,15 @@
 import type { McpServer } from "tmcp";
 import * as v from "valibot";
 import { NamespaceToolInput } from "@sepia/shared";
-import { db } from "../db.ts";
+import { db, MemoryError } from "../db.ts";
 import {
   createNamespace,
   deleteNamespace,
+  ensureNamespace,
   getNamespace,
   listNamespaces,
   recordTelemetrySafe,
+  updateNamespace,
 } from "@sepia/shared";
 import { safe, SEPIA_ICON, telemetrySession } from "./util.ts";
 
@@ -17,7 +19,7 @@ export function registerNamespaceTools(server: McpServer<any, any>) {
       name: "manage_namespace",
       title: "Manage Namespaces",
       description:
-        "Create, list, get, or delete namespaces — isolated memory containers.",
+        "Create, ensure, list, get, update, or delete namespaces — isolated memory containers.",
       icons: [SEPIA_ICON],
       schema: NamespaceToolInput,
     },
@@ -47,6 +49,21 @@ export function registerNamespaceTools(server: McpServer<any, any>) {
               ),
             };
           }
+          case "ensure": {
+            if (!args.name)
+              throw new MemoryError(
+                "invalid_input",
+                "action=ensure requires name",
+              );
+            const result = await ensureNamespace(
+              sql,
+              user.id,
+              args.name,
+              args.description,
+              user.plan,
+            );
+            return { action: "ensure", ...result };
+          }
           case "list":
             return {
               action: "list",
@@ -58,6 +75,28 @@ export function registerNamespaceTools(server: McpServer<any, any>) {
             return {
               action: "get",
               namespace: await getNamespace(sql, user.id, idOrName),
+            };
+          }
+          case "update": {
+            const idOrName = args.id ?? args.name;
+            if (!idOrName)
+              throw new MemoryError(
+                "invalid_input",
+                "action=update requires id or name",
+              );
+            if (!args.new_name && !args.description)
+              throw new MemoryError(
+                "invalid_input",
+                "action=update requires new_name or description",
+              );
+            return {
+              action: "update",
+              namespace: await updateNamespace(sql, user.id, idOrName, {
+                name: args.new_name,
+                // Schema defaults description to ""; passing it through on a
+                // rename-only update would wipe the existing description.
+                description: args.description || undefined,
+              }),
             };
           }
           case "delete": {
