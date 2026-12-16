@@ -2,10 +2,30 @@ import type { McpServer } from "tmcp";
 import * as v from "valibot";
 // filter-sets helpers come from the barrel (pure constants; the stdio package
 // already loads it for MEMORY_CONTRACT in index.ts).
-import { echoQueryFilters, MEMORY_QUERY_FILTERS } from "@sepia/shared";
+import {
+  DEFAULT_NAMESPACE,
+  echoQueryFilters,
+  MEMORY_QUERY_FILTERS,
+  MemoryError,
+} from "@sepia/shared";
 import { MemoryToolInput } from "@sepia/shared/schemas";
 import type { SepiaClient } from "../client.ts";
 import { safe, SEPIA_ICON } from "./util.ts";
+
+/** Top-level namespace is canonical; nested is a legacy alias. Both differing = caller error.
+ *  The stdio safe() does not prefix MemoryError codes (the hub's does), so the message carries it. */
+function resolveNamespace(
+  topLevel: string | undefined,
+  nested: string | undefined,
+): string {
+  if (topLevel !== undefined && nested !== undefined && topLevel !== nested) {
+    throw new MemoryError(
+      "invalid_input",
+      `[invalid_input] conflicting namespaces: top-level namespace '${topLevel}' does not match nested namespace '${nested}' — pass only one`,
+    );
+  }
+  return topLevel ?? nested ?? DEFAULT_NAMESPACE;
+}
 
 export function registerMemoryTools(
   server: McpServer<any, any>,
@@ -26,7 +46,13 @@ export function registerMemoryTools(
           if (!args.memory) throw new Error("action=create requires memory");
           return {
             action: "create",
-            memory: await client.createMemory(args.memory),
+            memory: await client.createMemory({
+              ...args.memory,
+              namespace: resolveNamespace(
+                args.namespace,
+                args.memory.namespace,
+              ),
+            }),
           };
         }
         case "get": {
@@ -54,7 +80,7 @@ export function registerMemoryTools(
         case "query": {
           const { count, memories } = await client.queryMemories({
             type: args.type,
-            namespace: args.namespace,
+            namespace: args.namespace ?? DEFAULT_NAMESPACE,
             importance_min: args.importance_min,
             archived: args.archived,
             tags: args.tags,
@@ -82,7 +108,7 @@ export function registerMemoryTools(
           return {
             action: "briefing",
             ...(await client.getBriefing({
-              namespace: args.namespace,
+              namespace: args.namespace ?? DEFAULT_NAMESPACE,
               detail: args.detail,
               max_chars: args.max_chars,
             })),
@@ -108,7 +134,13 @@ export function registerMemoryTools(
           }
           return {
             action: "ingest",
-            ...(await client.ingestConversation(args.conversation)),
+            ...(await client.ingestConversation({
+              ...args.conversation,
+              namespace: resolveNamespace(
+                args.namespace,
+                args.conversation.namespace,
+              ),
+            })),
           };
         }
       }
