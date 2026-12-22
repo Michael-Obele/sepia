@@ -1,5 +1,11 @@
 # sepia-mcp
 
+## 0.10.10
+
+### Patch Changes
+
+- Auto-bump: sepia-mcp (or @sepia/shared) changed
+
 ## 0.10.9
 
 ### Patch Changes
