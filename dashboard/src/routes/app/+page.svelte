@@ -32,6 +32,7 @@
 	import type { NamespaceStats, PlanLimits, Stats } from '@sepia/shared';
 	import { timeAgo, importancePct, TYPE_BADGE, truncate } from '$lib/format.js';
 	import { goto } from '$app/navigation';
+	import { onMount } from 'svelte';
 	import { useSearchParams } from 'runed/kit';
 	import { appSearchSchema, SEARCH_PARAMS_OPTIONS } from '$lib/search-params.js';
 	import ConfirmDeleteDialog from '$lib/components/confirm-delete-dialog.svelte';
@@ -69,6 +70,18 @@
 	// URL-backed search — validated with valibot, restored on back/forward.
 	const params = useSearchParams(appSearchSchema, SEARCH_PARAMS_OPTIONS);
 
+	// Draft filters: the URL changes only on Search/Reset, so it never claims a
+	// filter the results below do not reflect.
+	let draftQ = $state(params.q);
+	let draftNamespace = $state(params.namespace);
+
+	// Pull URL changes (back/forward, reset) into the drafts. Typing only
+	// touches the drafts, so this never clobbers what is being typed.
+	$effect(() => {
+		draftQ = params.q;
+		draftNamespace = params.namespace;
+	});
+
 	let results = $state<Awaited<ReturnType<typeof searchAll>> | null>(null);
 	let searching = $state(false);
 
@@ -92,7 +105,9 @@
 	}
 
 	// Resume: if the URL carries a committed query on load, run it once.
-	$effect(() => {
+	// Deliberately not an $effect on params: that would auto-search on every
+	// URL change and contradict "no auto-search".
+	onMount(() => {
 		if (params.q.trim() !== '' || params.namespace !== 'all') {
 			void doSearch(params.q, params.namespace);
 		}
@@ -100,21 +115,35 @@
 
 	// Enter / Search button — the only way a search starts (no auto-search).
 	function submit() {
-		if (params.q.trim() === '' && params.namespace === 'all') {
+		const q = draftQ.trim();
+		const ns = draftNamespace;
+		params.q = q;
+		params.namespace = ns;
+		if (q === '' && ns === 'all') {
 			searchSeq++; // invalidate any in-flight search
 			results = null;
 			searching = false;
 			return;
 		}
-		doSearch(params.q, params.namespace);
+		doSearch(q, ns);
 	}
 
 	function resetSearch() {
 		params.reset();
+		draftQ = '';
+		draftNamespace = 'all';
 		searchSeq++;
 		results = null;
 		searching = false;
 	}
+
+	/** Filters currently reflected by the results (the applied URL state). */
+	const activeFilters = $derived.by(() => {
+		const parts: string[] = [];
+		if (params.q) parts.push(`“${params.q}”`);
+		if (params.namespace !== 'all') parts.push(`namespace ${params.namespace}`);
+		return parts;
+	});
 
 	function resultHref(r: { kind: string; id: string }) {
 		return r.kind === 'entity' ? `/app/entities/${r.id}` : `/app/memories/${r.id}`;
@@ -257,7 +286,7 @@
 								class="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
 							/>
 							<Input
-								bind:value={params.q}
+								bind:value={draftQ}
 								placeholder="Search memories and entities…"
 								class="pl-9"
 								aria-label="Search memories and entities"
@@ -267,7 +296,7 @@
 							/>
 						</div>
 						<select
-							bind:value={params.namespace}
+							bind:value={draftNamespace}
 							class="h-9 rounded-md border border-input bg-background px-3 text-sm"
 							aria-label="Namespace filter"
 						>
@@ -289,6 +318,25 @@
 
 					{#if results}
 						<Separator />
+						<div
+							class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"
+						>
+							<span>
+								Showing {results.length} result{results.length === 1
+									? ''
+									: 's'}{#if activeFilters.length}
+									for {activeFilters.join(' · ')}{/if}
+							</span>
+							{#if activeFilters.length}
+								<button
+									type="button"
+									class="rounded-sm font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+									onclick={resetSearch}
+								>
+									Clear filters
+								</button>
+							{/if}
+						</div>
 						{#if searching}
 							<p class="flex items-center gap-2 py-2 text-xs text-muted-foreground">
 								<LoaderCircle class="size-3.5 animate-spin" /> Searching…
@@ -296,14 +344,17 @@
 						{/if}
 						<div class="space-y-1">
 							{#if results.length === 0}
-								<p class="py-4 text-center text-sm text-muted-foreground">
-									{params.q ? `No results for “${params.q}”.` : 'No results.'}
-								</p>
+								<div class="flex flex-col items-center gap-2 py-4 text-center">
+									<p class="text-sm text-muted-foreground">
+										{params.q ? `No results for “${params.q}”.` : 'No results.'}
+									</p>
+									<Button variant="outline" size="sm" onclick={resetSearch}>Clear filters</Button>
+								</div>
 							{:else}
 								{#each results as r (r.kind + r.id)}
 									<a
 										href={resultHref(r)}
-										class="flex min-w-0 items-start gap-3 overflow-hidden rounded-md p-2 transition-colors hover:bg-accent"
+										class="flex min-w-0 items-start gap-3 overflow-hidden rounded-md p-2 transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 									>
 										<Badge variant="outline" class="mt-0.5 shrink-0">
 											{r.kind === 'entity' ? 'Entity' : 'Memory'}
@@ -353,9 +404,12 @@
 					<CardContent class="space-y-3">
 						{#each s.recent_memories as m (m.id)}
 							<div
-								class="group flex min-w-0 items-start gap-2 rounded-md p-2 transition-colors hover:bg-accent"
+								class="flex min-w-0 items-start gap-2 rounded-md p-2 transition-colors hover:bg-accent"
 							>
-								<a href={`/app/memories/${m.id}`} class="block min-w-0 flex-1 overflow-hidden">
+								<a
+									href={`/app/memories/${m.id}`}
+									class="block min-w-0 flex-1 overflow-hidden rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+								>
 									<div class="flex min-w-0 items-start justify-between gap-3 overflow-hidden">
 										<p class="min-w-0 flex-1 text-sm wrap-break-word">
 											{truncate(m.content, 200)}
@@ -377,7 +431,7 @@
 								<Button
 									variant="ghost"
 									size="icon"
-									class="size-7 shrink-0 opacity-0 transition-opacity group-hover:opacity-100"
+									class="size-11 shrink-0 sm:size-9"
 									onclick={() =>
 										(pendingDelete = {
 											title: 'Delete this memory?',
@@ -398,17 +452,26 @@
 			<!-- One line of counts, each linking to its list. The full figures
 				     live in Settings → Plan & usage. -->
 			<p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-				<a href="/app/memories" class="inline-flex items-center gap-1 hover:text-foreground">
+				<a
+					href="/app/memories"
+					class="inline-flex items-center gap-1 rounded-sm hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+				>
 					<Layers class="size-3.5" />
 					{s.memories.toLocaleString()} memories
 				</a>
 				<span aria-hidden="true">·</span>
-				<a href="/app/entities" class="inline-flex items-center gap-1 hover:text-foreground">
+				<a
+					href="/app/entities"
+					class="inline-flex items-center gap-1 rounded-sm hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+				>
 					<Boxes class="size-3.5" />
 					{s.entities.toLocaleString()} entities
 				</a>
 				<span aria-hidden="true">·</span>
-				<a href="/app/conversations" class="inline-flex items-center gap-1 hover:text-foreground">
+				<a
+					href="/app/conversations"
+					class="inline-flex items-center gap-1 rounded-sm hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+				>
 					<MessagesSquare class="size-3.5" />
 					{s.conversations.toLocaleString()} conversations
 				</a>

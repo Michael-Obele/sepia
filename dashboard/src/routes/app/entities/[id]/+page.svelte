@@ -44,10 +44,15 @@
 				type: e.type,
 				summary: e.summary,
 				importance: e.importance,
-				namespace: e.namespace
+				namespace: e.namespace,
+				tags: e.tags
 			};
 		});
 	});
+
+	// The dialog only edits here, and namespace is immutable after creation, so
+	// the entity's own namespace is the only option it needs.
+	const editNamespaces = $derived(editEntity?.namespace ? [String(editEntity.namespace)] : []);
 
 	async function del() {
 		await removeEntity(entityId);
@@ -89,7 +94,7 @@
 <svelte:head><title>Sepia — Entity</title></svelte:head>
 
 <div class="space-y-4">
-	<Button variant="ghost" onclick={() => goto('/app/entities')} class="gap-1">
+	<Button variant="ghost" onclick={() => goto('/app/entities')} class="min-h-11 gap-1 sm:min-h-9">
 		<ArrowLeft class="size-4" /> Back to entities
 	</Button>
 
@@ -114,16 +119,23 @@
 							variant="outline"
 							size="sm"
 							onclick={() => goto(`/app/graph?focus=${e.id}`)}
-							class="gap-1"
+							class="min-h-11 gap-1 sm:min-h-8"
 						>
 							<Network class="size-4" /> Graph
 						</Button>
-						<Button variant="ghost" size="icon" onclick={() => (showEdit = true)} aria-label="Edit">
+						<Button
+							variant="ghost"
+							size="icon"
+							class="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9"
+							onclick={() => (showEdit = true)}
+							aria-label="Edit"
+						>
 							<Pencil class="size-4" />
 						</Button>
 						<Button
 							variant="ghost"
 							size="icon"
+							class="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9"
 							onclick={() =>
 								(pendingDelete = {
 									title: 'Delete this entity?',
@@ -175,7 +187,10 @@
 							<Card>
 								<CardContent class="p-4">
 									<div class="flex items-start justify-between gap-3">
-										<a href={`/app/memories/${m.id}`} class="min-w-0 flex-1">
+										<a
+											href={`/app/memories/${m.id}`}
+											class="min-w-0 flex-1 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+										>
 											<p class="text-sm">{truncate(m.content, 250)}</p>
 											<div class="mt-2 flex items-center gap-2">
 												<Badge class={TYPE_BADGE[m.type as keyof typeof TYPE_BADGE] ?? ''}
@@ -189,6 +204,7 @@
 										<Button
 											variant="ghost"
 											size="icon"
+											class="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9"
 											onclick={() =>
 												(pendingDelete = {
 													title: 'Delete this memory?',
@@ -233,12 +249,12 @@
 							>
 								<input type="hidden" name="source_id" value={entityId} />
 								<input type="hidden" name="target_id" value={relTarget} />
-								<input type="hidden" name="direction" value={relDirection} />
 								<input {...addRelation.fields.weight.as('hidden', relWeight)} />
 								<div class="flex flex-wrap items-end gap-3">
 									<div class="space-y-1">
-										<Label>Direction</Label>
+										<Label for="rel-direction">Direction</Label>
 										<select
+											id="rel-direction"
 											name="direction"
 											bind:value={relDirection}
 											class="h-9 rounded-md border border-input bg-background px-3 text-sm"
@@ -248,8 +264,9 @@
 										</select>
 									</div>
 									<div class="space-y-1">
-										<Label>Relation type</Label>
+										<Label for="rel-type">Relation type</Label>
 										<Input
+											id="rel-type"
 											name="relation_type"
 											bind:value={relType}
 											placeholder="e.g. uses"
@@ -257,8 +274,9 @@
 										/>
 									</div>
 									<div class="space-y-1">
-										<Label>Target entity</Label>
+										<Label for="rel-target">Target entity</Label>
 										<Input
+											id="rel-target"
 											bind:value={relSearch}
 											placeholder="Search entity…"
 											class="w-48"
@@ -274,7 +292,9 @@
 								</div>
 
 								{#if relResults.length > 0}
-									<div class="max-h-40 space-y-1 overflow-y-auto rounded-md border p-1">
+									<div
+										class="max-h-40 space-y-1 overflow-y-auto overscroll-contain rounded-md border p-1"
+									>
 										{#each relResults as r}
 											<button
 												type="button"
@@ -321,7 +341,10 @@
 									<div
 										class="flex items-center justify-between gap-2 rounded-md p-2 hover:bg-accent"
 									>
-										<a href={`/app/entities/${r.other_id}`} class="flex min-w-0 items-center gap-2">
+										<a
+											href={`/app/entities/${r.other_id}`}
+											class="flex min-w-0 items-center gap-2 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+										>
 											<span class="text-sm font-medium">{e.name}</span>
 											<span class="text-xs text-muted-foreground">—{r.relation_type}→</span>
 											<span class="truncate text-sm font-medium">{r.other_name}</span>
@@ -333,6 +356,7 @@
 											<Button
 												variant="ghost"
 												size="icon"
+												class="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9"
 												onclick={() =>
 													(pendingDelete = {
 														title: 'Delete this relation?',
@@ -358,7 +382,10 @@
 									<div
 										class="flex items-center justify-between gap-2 rounded-md p-2 hover:bg-accent"
 									>
-										<a href={`/app/entities/${r.other_id}`} class="flex min-w-0 items-center gap-2">
+										<a
+											href={`/app/entities/${r.other_id}`}
+											class="flex min-w-0 items-center gap-2 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+										>
 											<span class="truncate text-sm font-medium">{r.other_name}</span>
 											<span class="text-xs text-muted-foreground">—{r.relation_type}→</span>
 											<span class="text-sm font-medium">{e.name}</span>
@@ -370,6 +397,7 @@
 											<Button
 												variant="ghost"
 												size="icon"
+												class="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9"
 												onclick={() =>
 													(pendingDelete = {
 														title: 'Delete this relation?',
@@ -389,13 +417,26 @@
 				</TabsContent>
 			</Tabs>
 		{:catch err}
-			<p class="text-sm text-destructive">
-				Failed to load entity: {(err as Error)?.message ?? 'not found'}
-			</p>
+			<Card>
+				<CardContent class="flex flex-col items-center gap-3 py-10 text-center">
+					<p class="text-sm text-destructive" role="alert">
+						Failed to load entity: {(err as Error)?.message ?? 'not found'}
+					</p>
+					<div class="flex flex-wrap justify-center gap-2">
+						<Button variant="outline" onclick={() => entity?.refresh()}>Try again</Button>
+						<Button variant="ghost" onclick={() => goto('/app/entities')}>Back to entities</Button>
+					</div>
+				</CardContent>
+			</Card>
 		{/await}
 	{/if}
 
-	<EntityFormDialog bind:open={showEdit} entity={editEntity} onSaved={() => entity?.refresh()} />
+	<EntityFormDialog
+		bind:open={showEdit}
+		entity={editEntity}
+		namespaces={editNamespaces}
+		onSaved={() => entity?.refresh()}
+	/>
 
 	<ConfirmDeleteDialog
 		open={pendingDelete !== null}

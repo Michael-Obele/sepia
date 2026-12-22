@@ -33,7 +33,6 @@
 	import { goto } from '$app/navigation';
 	import { useSearchParams } from 'runed/kit';
 	import { conversationsSearchSchema, SEARCH_PARAMS_OPTIONS } from '$lib/search-params.js';
-	import { onMount } from 'svelte';
 
 	let { data } = $props();
 	const isAuthed = () => Boolean(data.user);
@@ -70,17 +69,23 @@
 	const params = useSearchParams(conversationsSearchSchema, SEARCH_PARAMS_OPTIONS);
 	const STATUS_OPTIONS = ['all', ...CONVERSATION_STATUSES] as const;
 
-	// The applied text filter — only updates on Enter / Search click, so
-	// typing never filters until you submit (same as the other routes).
-	// Initialized from the URL on mount so a shared link resumes the search.
+	// The applied text filter. The input edits a draft; only Enter / Search
+	// commits it, so the URL never claims a filter the list does not show.
 	let appliedQ = $state('');
-	onMount(() => {
+	let queryDraft = $state('');
+
+	// URL changes (load, back/forward, reset) flow into both; typing does not.
+	$effect(() => {
+		queryDraft = params.q;
 		appliedQ = params.q;
 	});
 
 	function submitSearch() {
+		params.q = queryDraft.trim();
 		appliedQ = params.q;
 	}
+
+	let busy = $state(false);
 
 	async function load() {
 		loading = true;
@@ -142,16 +147,21 @@
 
 	/** Set a conversation's status — applies to every digest in the group. */
 	async function setStatus(group: { items: Digest[] }, status: 'active' | 'paused' | 'done') {
-		await Promise.all(
-			group.items.map(async (d) => {
-				const meta = (d.metadata ?? {}) as Record<string, unknown>;
-				await updateMemoryData([String(d.id), { metadata: { ...meta, status } }]);
-			})
-		);
-		toast.success(
-			status === 'active' ? 'Resumed — this is the one to continue' : `Marked ${status}`
-		);
-		load();
+		busy = true;
+		try {
+			await Promise.all(
+				group.items.map(async (d) => {
+					const meta = (d.metadata ?? {}) as Record<string, unknown>;
+					await updateMemoryData([String(d.id), { metadata: { ...meta, status } }]);
+				})
+			);
+			toast.success(
+				status === 'active' ? 'Resumed — this is the one to continue' : `Marked ${status}`
+			);
+			await load();
+		} finally {
+			busy = false;
+		}
 	}
 
 	function openConversation(conversationId: string) {
@@ -175,11 +185,6 @@
 			const qs = sp.toString();
 			history.replaceState(null, '', qs ? `${page.url.pathname}?${qs}` : page.url.pathname);
 		}
-	});
-
-	// Initial load
-	$effect(() => {
-		load();
 	});
 </script>
 
@@ -206,7 +211,7 @@
 					class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
 				/>
 				<Input
-					bind:value={params.q}
+					bind:value={queryDraft}
 					placeholder="Search by name…"
 					class="w-full pl-9"
 					aria-label="Search conversations by name"
@@ -225,7 +230,7 @@
 					type="button"
 					onclick={() => (params.status = s)}
 					class={[
-						'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+						'min-h-11 rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-8',
 						params.status === s
 							? 'border-primary bg-primary text-primary-foreground'
 							: 'border-input bg-background text-muted-foreground hover:text-foreground'
@@ -237,9 +242,10 @@
 			<Button
 				variant="outline"
 				size="sm"
-				class="h-7 px-2 text-xs"
+				class="min-h-11 px-3 text-xs sm:min-h-8"
 				onclick={() => {
 					params.reset();
+					queryDraft = '';
 					appliedQ = '';
 				}}
 				aria-label="Reset filters"
@@ -280,6 +286,7 @@
 						variant="outline"
 						onclick={() => {
 							params.reset();
+							queryDraft = '';
 							appliedQ = '';
 						}}
 					>
@@ -294,6 +301,12 @@
 		</Card>
 	{:else}
 		<div class="space-y-4">
+			<p class="text-xs text-muted-foreground">
+				Showing {groups.length} conversation{groups.length === 1 ? '' : 's'} from {digests.length}
+				digest{digests.length === 1 ? '' : 's'}{#if params.status !== 'all'}
+					· status {params.status}{/if}{#if appliedQ}
+					· “{appliedQ}”{/if}
+			</p>
 			{#each groups as group (group.id)}
 				<Card>
 					<CardHeader class="pb-3">
@@ -318,7 +331,7 @@
 							<button
 								type="button"
 								onclick={() => openConversation(group.id)}
-								class="min-w-0 flex-1 text-left text-base font-semibold wrap-break-word hover:underline"
+								class="min-w-0 flex-1 rounded-md text-left text-base font-semibold wrap-break-word hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 								title="Open conversation"
 							>
 								<MessagesSquare class="mr-1.5 inline size-4 shrink-0 text-muted-foreground" />
@@ -327,7 +340,7 @@
 							<Button
 								variant="outline"
 								size="sm"
-								class="shrink-0"
+								class="min-h-11 shrink-0 sm:min-h-8"
 								onclick={() => openConversation(group.id)}
 							>
 								Open <ChevronRight class="size-3.5" />
@@ -345,16 +358,18 @@
 								<Button
 									variant="outline"
 									size="sm"
-									class="h-7 px-2 text-xs"
+									class="min-h-11 px-3 text-xs sm:min-h-8"
 									onclick={() => setStatus(group, 'paused')}
+									disabled={busy}
 								>
 									<PauseCircle class="size-3.5" /> Pause
 								</Button>
 								<Button
 									variant="secondary"
 									size="sm"
-									class="h-7 px-2 text-xs"
+									class="min-h-11 px-3 text-xs sm:min-h-8"
 									onclick={() => setStatus(group, 'done')}
+									disabled={busy}
 								>
 									<CheckCircle2 class="size-3.5" /> Done
 								</Button>
@@ -362,16 +377,18 @@
 								<Button
 									variant="outline"
 									size="sm"
-									class="h-7 px-2 text-xs"
+									class="min-h-11 px-3 text-xs sm:min-h-8"
 									onclick={() => setStatus(group, 'active')}
+									disabled={busy}
 								>
 									<PlayCircle class="size-3.5" /> Resume
 								</Button>
 								<Button
 									variant="secondary"
 									size="sm"
-									class="h-7 px-2 text-xs"
+									class="min-h-11 px-3 text-xs sm:min-h-8"
 									onclick={() => setStatus(group, 'done')}
+									disabled={busy}
 								>
 									<CheckCircle2 class="size-3.5" /> Done
 								</Button>
@@ -379,8 +396,9 @@
 								<Button
 									variant="outline"
 									size="sm"
-									class="h-7 px-2 text-xs"
+									class="min-h-11 px-3 text-xs sm:min-h-8"
 									onclick={() => setStatus(group, 'active')}
+									disabled={busy}
 								>
 									<PlayCircle class="size-3.5" /> Undo done
 								</Button>
@@ -388,7 +406,8 @@
 							<Button
 								variant="ghost"
 								size="sm"
-								class="h-7 px-2 text-xs text-muted-foreground hover:text-destructive"
+								class="min-h-11 px-3 text-xs text-muted-foreground hover:text-destructive sm:min-h-8"
+								disabled={busy}
 								onclick={() =>
 									(pendingDelete = {
 										title: 'Delete this conversation?',

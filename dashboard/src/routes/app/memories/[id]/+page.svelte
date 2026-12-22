@@ -30,11 +30,29 @@
 	// initial data request.
 	// `untrack` is deliberate: this is the INITIAL read of the route param, not a
 	// subscription to it (a param change re-creates the component).
-	const initialPage: DetailPage = isAuthed()
-		? await getMemoryDetailPage(untrack(() => memoryId))
-		: { memory: null, namespaces: [] };
+	let initialPage: DetailPage = { memory: null, namespaces: [] };
+	let initialError = '';
+	const isNotFound = (e: unknown) => /not found/i.test((e as Error)?.message ?? '');
+	async function loadInitial(): Promise<{ page: DetailPage; error: string }> {
+		if (!isAuthed()) return { page: { memory: null, namespaces: [] }, error: '' };
+		try {
+			const page = await getMemoryDetailPage(untrack(() => memoryId));
+			return { page, error: '' };
+		} catch (e) {
+			if (isNotFound(e)) return { page: { memory: null, namespaces: [] }, error: '' };
+			return {
+				page: { memory: null, namespaces: [] },
+				error: (e as Error)?.message ?? 'Failed to load memory'
+			};
+		}
+	}
+	const initial = await loadInitial();
+	initialPage = initial.page;
+	initialError = initial.error;
 
 	let view = $state<DetailPage>(initialPage);
+	let loadError = $state(initialError);
+	let loading = $state(false);
 	const namespaceList = $derived(view.namespaces.map((n) => n.name));
 
 	// Render `view.memory` DIRECTLY — do NOT wrap it in a promise for `{#await}`:
@@ -42,9 +60,18 @@
 	// re-evaluation, so it stays in its PENDING branch forever and the page shows
 	// only a skeleton. See the note in `app/+page.svelte`.
 
-	/** Re-read the memory after a mutation. */
+	/** Re-read the memory after a mutation, or after a failed initial load. */
 	async function reload() {
-		view = await fresh(getMemoryDetailPage(memoryId));
+		loading = true;
+		loadError = '';
+		try {
+			view = await fresh(getMemoryDetailPage(memoryId));
+		} catch (e) {
+			if (!isNotFound(e)) loadError = (e as Error)?.message ?? 'Failed to load memory';
+			view = { ...view, memory: null };
+		} finally {
+			loading = false;
+		}
 	}
 
 	let showEdit = $state(false);
@@ -108,11 +135,23 @@
 <svelte:head><title>Sepia — Memory</title></svelte:head>
 
 <div class="space-y-4">
-	<Button variant="ghost" onclick={() => goto('/app/memories')} class="gap-1">
+	<Button variant="ghost" onclick={() => goto('/app/memories')} class="min-h-11 gap-1 sm:min-h-9">
 		<ArrowLeft class="size-4" /> Back to memories
 	</Button>
 
-	{#if view.memory}
+	{#if loading}
+		<Skeleton class="h-48 w-full" />
+	{:else if loadError}
+		<Card>
+			<CardContent class="flex flex-col items-center gap-3 py-10 text-center">
+				<p class="text-sm text-destructive" role="alert">{loadError}</p>
+				<div class="flex flex-wrap justify-center gap-2">
+					<Button variant="outline" onclick={reload}>Try again</Button>
+					<Button variant="ghost" onclick={() => goto('/app/memories')}>Back to memories</Button>
+				</div>
+			</CardContent>
+		</Card>
+	{:else if view.memory}
 		{@const m = view.memory}
 		<Card>
 			<CardHeader class="flex-row items-start justify-between gap-3">
@@ -130,6 +169,7 @@
 					<Button
 						variant="ghost"
 						size="icon"
+						class="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9"
 						onclick={() => void toggleRule(m)}
 						aria-label={m.tags?.includes(ALWAYS_TAG) ? 'Remove from briefing' : 'Elevate to rule'}
 						title={m.tags?.includes(ALWAYS_TAG)
@@ -141,6 +181,7 @@
 					<Button
 						variant="ghost"
 						size="icon"
+						class="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9"
 						onclick={() => toggleArchive(m)}
 						aria-label={m.archived ? 'Restore' : 'Archive'}
 					>
@@ -150,12 +191,19 @@
 							<Archive class="size-4" />
 						{/if}
 					</Button>
-					<Button variant="ghost" size="icon" onclick={() => (showEdit = true)} aria-label="Edit">
+					<Button
+						variant="ghost"
+						size="icon"
+						class="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9"
+						onclick={() => (showEdit = true)}
+						aria-label="Edit"
+					>
 						<Pencil class="size-4" />
 					</Button>
 					<Button
 						variant="ghost"
 						size="icon"
+						class="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9"
 						onclick={() =>
 							(pendingDelete = {
 								title: 'Delete this memory?',
@@ -191,13 +239,24 @@
 						<p class="mb-2 text-xs text-muted-foreground">Linked entities</p>
 						<div class="flex flex-wrap gap-2">
 							{#each m.entities as e}
-								<a href={`/app/entities/${e.id}`}>
+								<a
+									href={`/app/entities/${e.id}`}
+									class="rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+								>
 									<Badge variant="outline" class="hover:bg-accent">{e.name}</Badge>
 								</a>
 							{/each}
 						</div>
 					</div>
 				{/if}
+			</CardContent>
+		</Card>
+	{:else}
+		<Card>
+			<CardContent class="flex flex-col items-center gap-3 py-12 text-center">
+				<p class="font-medium">Memory not found or deleted</p>
+				<p class="text-sm text-muted-foreground">It may have been removed, or the link is wrong.</p>
+				<Button variant="outline" onclick={() => goto('/app/memories')}>Back to memories</Button>
 			</CardContent>
 		</Card>
 	{/if}

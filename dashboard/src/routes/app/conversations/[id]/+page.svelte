@@ -149,7 +149,7 @@
 			<Button
 				variant="outline"
 				size="sm"
-				class="h-8 w-8 p-0"
+				class="min-h-11 min-w-11 p-0 sm:h-8 sm:w-8"
 				onclick={() => goto('/app/conversations')}
 				aria-label="Back to conversations"
 			>
@@ -163,12 +163,13 @@
 		{#if digest}
 			<div class="flex items-center gap-2">
 				<Badge class={statusBadge(status)}>{status}</Badge>
-				<Button variant="outline" size="sm" onclick={copyDigest}>
+				<Button variant="outline" size="sm" class="min-h-11 sm:min-h-8" onclick={copyDigest}>
 					<Copy class="size-3.5" /> Copy digest
 				</Button>
 				<Button
 					variant="destructive"
 					size="sm"
+					class="min-h-11 sm:min-h-8"
 					onclick={() =>
 						(pendingDelete = {
 							title: 'Delete this conversation?',
@@ -210,21 +211,46 @@
 			<CardContent class="flex flex-wrap items-center gap-2 py-3">
 				<span class="text-sm text-muted-foreground">Status:</span>
 				{#if status === 'active'}
-					<Button variant="outline" size="sm" onclick={() => setStatus('paused')}>
+					<Button
+						variant="outline"
+						size="sm"
+						class="min-h-11 sm:min-h-8"
+						onclick={() => setStatus('paused')}
+					>
 						<PauseCircle class="size-3.5" /> Pause
 					</Button>
-					<Button variant="outline" size="sm" onclick={() => setStatus('done')}>
+					<Button
+						variant="outline"
+						size="sm"
+						class="min-h-11 sm:min-h-8"
+						onclick={() => setStatus('done')}
+					>
 						<CheckCircle2 class="size-3.5" /> Mark done
 					</Button>
 				{:else if status === 'paused'}
-					<Button variant="outline" size="sm" onclick={() => setStatus('active')}>
+					<Button
+						variant="outline"
+						size="sm"
+						class="min-h-11 sm:min-h-8"
+						onclick={() => setStatus('active')}
+					>
 						<PlayCircle class="size-3.5" /> Resume
 					</Button>
-					<Button variant="outline" size="sm" onclick={() => setStatus('done')}>
+					<Button
+						variant="outline"
+						size="sm"
+						class="min-h-11 sm:min-h-8"
+						onclick={() => setStatus('done')}
+					>
 						<CheckCircle2 class="size-3.5" /> Mark done
 					</Button>
 				{:else}
-					<Button variant="outline" size="sm" onclick={() => setStatus('active')}>
+					<Button
+						variant="outline"
+						size="sm"
+						class="min-h-11 sm:min-h-8"
+						onclick={() => setStatus('active')}
+					>
 						<PlayCircle class="size-3.5" /> Undo done
 					</Button>
 				{/if}
@@ -255,8 +281,8 @@
 					<a
 						href={sourceRef(digest)}
 						target="_blank"
-						rel="noreferrer"
-						class="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+						rel="noopener noreferrer"
+						class="inline-flex items-center gap-1 rounded-sm text-xs text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 					>
 						Original session <ExternalLink class="size-3" />
 					</a>

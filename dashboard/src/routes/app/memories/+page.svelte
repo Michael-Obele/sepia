@@ -16,6 +16,7 @@
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
+	import * as Select from '$lib/components/ui/select/index.js';
 	import { toast } from 'svelte-sonner';
 	import {
 		getMemoriesPage,
@@ -39,6 +40,24 @@
 
 	// URL-backed filters — validated with valibot, restored on back/forward.
 	const params = useSearchParams(memoriesSearchSchema, SEARCH_PARAMS_OPTIONS);
+
+	// Draft filters: the URL changes only on Apply/Reset, so it never claims a
+	// filter the rows below do not reflect.
+	let draftQ = $state(params.q);
+	let draftType = $state(params.type);
+	let draftNamespace = $state(params.namespace);
+	let draftMinImportance = $state(params.minImportance);
+	let draftArchived = $state(params.archived);
+
+	// Pull URL changes (back/forward, reset) into the drafts. Typing only
+	// touches the drafts, so this never clobbers what is being typed.
+	$effect(() => {
+		draftQ = params.q;
+		draftType = params.type;
+		draftNamespace = params.namespace;
+		draftMinImportance = params.minImportance;
+		draftArchived = params.archived;
+	});
 
 	/** Page size for the list. Fixed — the UI has no "per page" control. */
 	const PAGE_SIZE = 20;
@@ -168,8 +187,35 @@
 
 	function resetFilters() {
 		params.reset();
+		draftQ = '';
+		draftType = 'all';
+		draftNamespace = 'all';
+		draftMinImportance = 0;
+		draftArchived = false;
 		load();
 	}
+
+	/** Commit the drafts to the URL, then fetch. One source of truth for both. */
+	function applyFilters() {
+		params.q = draftQ.trim();
+		params.type = draftType;
+		params.namespace = draftNamespace;
+		params.minImportance = draftMinImportance;
+		params.archived = draftArchived;
+		load();
+	}
+
+	/** Filters the current rows reflect (the applied URL state). */
+	const activeFilters = $derived.by(() => {
+		const parts: string[] = [];
+		if (params.q) parts.push(`“${params.q}”`);
+		if (params.type !== 'all') parts.push(`type ${params.type}`);
+		if (params.namespace !== 'all') parts.push(`namespace ${params.namespace}`);
+		if (params.minImportance > 0)
+			parts.push(`importance ≥ ${Math.round(params.minImportance * 100)}%`);
+		if (params.archived) parts.push('archived');
+		return parts;
+	});
 </script>
 
 <svelte:head><title>Sepia — Memories</title></svelte:head>
@@ -201,12 +247,12 @@
 					class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
 				/>
 				<Input
-					bind:value={params.q}
+					bind:value={draftQ}
 					placeholder="Filter by text…"
 					class="w-full pl-9"
 					aria-label="Filter by text"
 					onkeydown={(e) => {
-						if (e.key === 'Enter') load();
+						if (e.key === 'Enter') applyFilters();
 					}}
 				/>
 			</div>
@@ -217,33 +263,41 @@
 						<label for="filter-type" class="text-xs font-medium text-muted-foreground"
 							>Memory type</label
 						>
-						<select
-							id="filter-type"
-							bind:value={params.type}
-							class="h-9 w-full min-w-40 shrink-0 rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none sm:w-auto"
-							aria-label="Memory type filter"
-						>
-							<option value="all">All types</option>
-							{#each MEMORY_TYPES as t (t)}
-								<option value={t}>{t}</option>
-							{/each}
-						</select>
+						<Select.Root type="single" bind:value={draftType}>
+							<Select.Trigger
+								id="filter-type"
+								class="h-9 w-full min-w-40 shrink-0 justify-between sm:w-auto"
+								aria-label="Memory type filter"
+							>
+								{draftType === 'all' ? 'All types' : draftType}
+							</Select.Trigger>
+							<Select.Content>
+								<Select.Item value="all" label="All types" />
+								{#each MEMORY_TYPES as t (t)}
+									<Select.Item value={t} label={t} />
+								{/each}
+							</Select.Content>
+						</Select.Root>
 					</div>
 					<div class="flex min-w-0 flex-col gap-1.5">
 						<label for="filter-ns" class="text-xs font-medium text-muted-foreground"
 							>Namespace</label
 						>
-						<select
-							id="filter-ns"
-							bind:value={params.namespace}
-							class="h-9 w-full min-w-45 shrink-0 rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none sm:w-auto"
-							aria-label="Namespace filter"
-						>
-							<option value="all">All namespaces</option>
-							{#each namespaceList as n (n)}
-								<option value={n}>{n}</option>
-							{/each}
-						</select>
+						<Select.Root type="single" bind:value={draftNamespace}>
+							<Select.Trigger
+								id="filter-ns"
+								class="h-9 w-full min-w-45 shrink-0 justify-between sm:w-auto"
+								aria-label="Namespace filter"
+							>
+								{draftNamespace === 'all' ? 'All namespaces' : draftNamespace}
+							</Select.Trigger>
+							<Select.Content>
+								<Select.Item value="all" label="All namespaces" />
+								{#each namespaceList as n (n)}
+									<Select.Item value={n} label={n} />
+								{/each}
+							</Select.Content>
+						</Select.Root>
 					</div>
 					<div class="flex min-w-0 flex-col gap-1.5">
 						<label for="filter-imp" class="text-xs font-medium text-muted-foreground"
@@ -251,7 +305,7 @@
 						>
 						<select
 							id="filter-imp"
-							bind:value={params.minImportance}
+							bind:value={draftMinImportance}
 							class="h-9 w-full min-w-40 shrink-0 rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none sm:w-auto"
 							aria-label="Minimum importance"
 						>
@@ -268,12 +322,12 @@
 						for="filter-archived"
 						class="flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-md border border-input bg-background px-3 text-sm shadow-xs transition-colors has-data-[state=checked]:bg-muted"
 					>
-						<Switch id="filter-archived" bind:checked={params.archived} />
+						<Switch id="filter-archived" bind:checked={draftArchived} />
 						<span>Show archived</span>
 					</label>
 					<Button
 						variant="default"
-						onclick={load}
+						onclick={applyFilters}
 						class="h-9 shrink-0 px-5 font-medium shadow-xs"
 						aria-label="Apply filters"
 					>
@@ -306,20 +360,33 @@
 		</div>
 	{:else if memories.length === 0}
 		<Card>
-			<CardContent class="py-10 text-center text-sm text-muted-foreground">
-				No memories match these filters.
+			<CardContent
+				class="flex flex-col items-center gap-3 py-10 text-center text-sm text-muted-foreground"
+			>
+				<p>No memories match these filters.</p>
+				{#if activeFilters.length > 0}
+					<Button variant="outline" onclick={resetFilters}>
+						<RotateCcw class="size-4" /> Clear filters
+					</Button>
+				{/if}
 			</CardContent>
 		</Card>
 	{:else}
 		<div class="space-y-2">
 			<p class="text-xs text-muted-foreground">
-				Showing {memories.length} memories{hasMore ? ' — load more to see the rest' : ''}
+				Showing {memories.length} memories{hasMore
+					? ' — load more to see the rest'
+					: ''}{#if activeFilters.length}
+					matching {activeFilters.join(' · ')}{/if}
 			</p>
 			{#each memories as m (m.id)}
 				<Card>
 					<CardContent class="p-4">
 						<div class="flex items-start justify-between gap-3">
-							<a href={`/app/memories/${m.id}`} class="min-w-0 flex-1">
+							<a
+								href={`/app/memories/${m.id}`}
+								class="-m-1 min-w-0 flex-1 rounded-md p-1 transition-colors hover:bg-accent/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+							>
 								<p class="text-sm">{truncate(m.content, 300)}</p>
 								<div class="mt-2 flex flex-wrap items-center gap-2">
 									<Badge class={TYPE_BADGE[m.type as keyof typeof TYPE_BADGE] ?? ''}>{m.type}</Badge
@@ -338,9 +405,7 @@
 								{#if m.tags?.length}
 									<div class="mt-2 flex flex-wrap gap-1">
 										{#each m.tags as tag (tag)}
-											<span
-												class="rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground"
-											>
+											<span class="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
 												{tag}
 											</span>
 										{/each}
@@ -351,6 +416,7 @@
 								<Button
 									variant="ghost"
 									size="icon"
+									class="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9"
 									onclick={() => void toggleRule(m)}
 									aria-label={m.tags?.includes(ALWAYS_TAG)
 										? 'Remove from briefing'
@@ -364,6 +430,7 @@
 								<Button
 									variant="ghost"
 									size="icon"
+									class="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9"
 									onclick={() => toggleArchive(m)}
 									aria-label={m.archived ? 'Restore' : 'Archive'}
 								>
@@ -376,6 +443,7 @@
 								<Button
 									variant="ghost"
 									size="icon"
+									class="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9"
 									onclick={() =>
 										(pendingDelete = {
 											title: 'Delete this memory?',

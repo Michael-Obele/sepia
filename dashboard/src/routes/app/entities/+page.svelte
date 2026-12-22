@@ -5,6 +5,7 @@
 	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
+	import * as Select from '$lib/components/ui/select/index.js';
 	import { toast } from 'svelte-sonner';
 	import { getEntitiesPage, getEntityList, removeEntity } from '$lib/remote/index.js';
 	import { fresh } from '$lib/fresh.js';
@@ -23,6 +24,20 @@
 
 	// URL-backed filters — validated with valibot, restored on back/forward.
 	const params = useSearchParams(entitiesSearchSchema, SEARCH_PARAMS_OPTIONS);
+
+	// Draft filters: the URL changes only on Apply/Reset, so it never claims a
+	// filter the rows below do not reflect.
+	let draftQ = $state(params.q);
+	let draftNamespace = $state(params.namespace);
+	let draftType = $state(params.type);
+
+	// Pull URL changes (back/forward, reset) into the drafts. Typing only
+	// touches the drafts, so this never clobbers what is being typed.
+	$effect(() => {
+		draftQ = params.q;
+		draftNamespace = params.namespace;
+		draftType = params.type;
+	});
 
 	const PAGE_SIZE = 50;
 
@@ -124,8 +139,28 @@
 
 	function resetFilters() {
 		params.reset();
+		draftQ = '';
+		draftNamespace = 'all';
+		draftType = '';
 		load();
 	}
+
+	/** Commit the drafts to the URL, then fetch. One source of truth for both. */
+	function applyFilters() {
+		params.q = draftQ.trim();
+		params.namespace = draftNamespace;
+		params.type = draftType;
+		load();
+	}
+
+	/** Filters the current rows reflect (the applied URL state). */
+	const activeFilters = $derived.by(() => {
+		const parts: string[] = [];
+		if (params.q) parts.push(`“${params.q}”`);
+		if (params.namespace !== 'all') parts.push(`namespace ${params.namespace}`);
+		if (params.type) parts.push(`type ${params.type}`);
+		return parts;
+	});
 </script>
 
 <svelte:head><title>Sepia — Entities</title></svelte:head>
@@ -155,36 +190,42 @@
 			<div class="relative min-w-48 flex-1">
 				<Search class="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
 				<Input
-					bind:value={params.q}
+					bind:value={draftQ}
 					placeholder="Search by name…"
 					class="pl-9"
 					aria-label="Search by name"
 					onkeydown={(e) => {
-						if (e.key === 'Enter') load();
+						if (e.key === 'Enter') applyFilters();
 					}}
 				/>
 			</div>
-			<select
-				bind:value={params.namespace}
-				class="h-9 rounded-md border border-input bg-background px-3 text-sm"
-				aria-label="Namespace filter"
+			<Select.Root type="single" bind:value={draftNamespace}>
+				<Select.Trigger class="h-9 justify-between" aria-label="Namespace filter">
+					{draftNamespace === 'all' ? 'All namespaces' : draftNamespace}
+				</Select.Trigger>
+				<Select.Content>
+					<Select.Item value="all" label="All namespaces" />
+					{#each namespaceList as n (n)}
+						<Select.Item value={n} label={n} />
+					{/each}
+				</Select.Content>
+			</Select.Root>
+			<Select.Root
+				type="single"
+				value={draftType || 'all'}
+				onValueChange={(value) => (draftType = value === 'all' ? '' : (value as typeof draftType))}
 			>
-				<option value="all">All namespaces</option>
-				{#each namespaceList as n (n)}
-					<option value={n}>{n}</option>
-				{/each}
-			</select>
-			<select
-				bind:value={params.type}
-				class="h-9 w-40 rounded-md border border-input bg-background px-3 text-sm"
-				aria-label="Entity type filter"
-			>
-				<option value="">All types</option>
-				{#each ENTITY_TYPES as t (t)}
-					<option value={t}>{t}</option>
-				{/each}
-			</select>
-			<Button variant="default" onclick={load}>
+				<Select.Trigger class="h-9 w-40 justify-between" aria-label="Entity type filter">
+					{draftType || 'All types'}
+				</Select.Trigger>
+				<Select.Content>
+					<Select.Item value="all" label="All types" />
+					{#each ENTITY_TYPES as t (t)}
+						<Select.Item value={t} label={t} />
+					{/each}
+				</Select.Content>
+			</Select.Root>
+			<Button variant="default" onclick={applyFilters}>
 				<Search class="size-4" /> Apply
 			</Button>
 			<Button variant="outline" onclick={resetFilters}>
@@ -205,21 +246,34 @@
 		</div>
 	{:else if entities.length === 0}
 		<Card>
-			<CardContent class="py-10 text-center text-sm text-muted-foreground">
-				No entities match these filters.
+			<CardContent
+				class="flex flex-col items-center gap-3 py-10 text-center text-sm text-muted-foreground"
+			>
+				<p>No entities match these filters.</p>
+				{#if activeFilters.length > 0}
+					<Button variant="outline" onclick={resetFilters}>
+						<RotateCcw class="size-4" /> Clear filters
+					</Button>
+				{/if}
 			</CardContent>
 		</Card>
 	{:else}
 		<div class="space-y-3">
 			<p class="text-xs text-muted-foreground">
-				Showing {entities.length} entities{hasMore ? ' — load more to see the rest' : ''}
+				Showing {entities.length} entities{hasMore
+					? ' — load more to see the rest'
+					: ''}{#if activeFilters.length}
+					matching {activeFilters.join(' · ')}{/if}
 			</p>
 			<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
 				{#each entities as e (e.id)}
 					<Card>
 						<CardContent class="p-4">
 							<div class="flex items-start justify-between gap-2">
-								<a href={`/app/entities/${e.id}`} class="min-w-0 flex-1">
+								<a
+									href={`/app/entities/${e.id}`}
+									class="-m-1 min-w-0 flex-1 rounded-md p-1 transition-colors hover:bg-accent/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+								>
 									<p class="truncate text-sm font-medium">{e.name}</p>
 									<p class="mt-1 line-clamp-2 text-xs text-muted-foreground">
 										{truncate(e.summary ?? '', 120)}
@@ -233,7 +287,7 @@
 										<div class="mt-2 flex flex-wrap gap-1">
 											{#each e.tags as tag (tag)}
 												<span
-													class="rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground"
+													class="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground"
 												>
 													{tag}
 												</span>
@@ -244,6 +298,7 @@
 								<Button
 									variant="ghost"
 									size="icon"
+									class="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9"
 									onclick={() =>
 										(pendingDelete = {
 											title: 'Delete this entity?',
