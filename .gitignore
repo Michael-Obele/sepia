@@ -55,3 +55,4 @@ packages/sepia-mcp/.npmrc
 
 # agent scratch / SDD ledger / local known-issues (never tracked)
 .superpowers/
+.fieldsheet/
