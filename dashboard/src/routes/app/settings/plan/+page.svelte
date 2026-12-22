@@ -27,7 +27,7 @@
 
 	/**
 	 * Usage meter helpers — the "what you've burned" view.
-	 * Semantic colors: <80% primary, 80-99% amber (nudge), ≥100% red (at limit).
+	 * Semantic colors: <80% primary, 80-99% brand (nudge), ≥100% red (at limit).
 	 * The Progress indicator is bg-primary by default; the arbitrary variant
 	 * overrides it per state (Tailwind v4).
 	 */
@@ -39,7 +39,7 @@
 	function meterClass(used: number, limit: number): string {
 		const p = pct(used, limit);
 		if (p >= 100) return '[&_[data-slot=progress-indicator]]:bg-destructive';
-		if (p >= 80) return '[&_[data-slot=progress-indicator]]:bg-amber-500';
+		if (p >= 80) return '[&_[data-slot=progress-indicator]]:bg-brand';
 		return '';
 	}
 
@@ -124,7 +124,7 @@
 <div class="space-y-6">
 	{#if paymentConfirmed}
 		<!-- Durable proof of purchase — a toast that fades in 4s is not evidence. -->
-		<Alert.Root class="border-emerald-500/30 bg-emerald-500/10">
+		<Alert.Root class="border-primary/30 bg-primary/10">
 			<CircleCheck />
 			<Alert.Title>You’re on Pro — payment confirmed</Alert.Title>
 			<Alert.Description>
@@ -150,7 +150,7 @@
 						Manage your subscription, billing, and invoices here.
 					{:else}
 						100 namespaces · 1,000,000 memories · unlimited Web AI connections — $50/yr.
-						<span class="text-muted-foreground/80">AI editors always unlimited.</span>
+						<span class="text-muted-foreground">AI editors always unlimited.</span>
 					{/if}
 				</CardDescription>
 			</CardHeader>
@@ -198,7 +198,7 @@
 							{#if account.usage.limits.maxAiConnections === null}
 								<span class="text-muted-foreground">
 									{account.usage.ai_connections}
-									<span class="text-xs font-normal opacity-70">/ unlimited</span>
+									<span class="text-xs font-normal">/ unlimited</span>
 								</span>
 							{:else}
 								<span class="text-muted-foreground">
@@ -279,11 +279,11 @@
 			</CardHeader>
 			<CardContent class="space-y-3 text-sm text-muted-foreground">
 				<p class="flex flex-wrap items-center gap-2">
-					<Globe class="size-4 shrink-0 text-violet-600 dark:text-violet-400" />
+					<Globe class="size-4 shrink-0 text-primary" />
 					Web AI connections count toward your limit. Local editors and MCP clients never do.
 				</p>
 				<p class="flex flex-wrap items-center gap-2">
-					<Monitor class="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+					<Monitor class="size-4 shrink-0 text-muted-foreground" />
 					Editors — Claude Code, Cursor, Zed, Copilot, Codex, OpenCode — use a bearer token and are unlimited
 					on every plan.
 				</p>

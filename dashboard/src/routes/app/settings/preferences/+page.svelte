@@ -114,10 +114,11 @@
 					try {
 						if (await f.submit()) {
 							toast.success(`Namespace "${newName.trim()}" created`);
-							// Clearing the bound state empties the inputs — the form itself
+							// Clearing the bound state empties the inputs; the form itself
 							// is not reset by enhance.
 							newName = '';
 							newDesc = '';
+							void reload();
 						} else {
 							toast.error(f.fields.allIssues()?.[0]?.message ?? 'Check the form fields');
 						}
@@ -220,8 +221,7 @@
 		<Card.Content class="space-y-4 text-sm">
 			<div class="rounded-lg border p-3">
 				<div class="flex items-center gap-2">
-					<Badge variant="outline" class="font-mono text-[10px] tracking-wider uppercase"
-						>signals</Badge
+					<Badge variant="outline" class="font-mono text-xs tracking-wider uppercase">signals</Badge
 					>
 					<span class="text-muted-foreground">Counters only</span>
 				</div>
@@ -239,9 +239,9 @@
 					</li>
 				</ul>
 			</div>
-			<div class="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
+			<div class="rounded-lg border border-brand/30 bg-brand/5 p-3">
 				<div class="flex items-center gap-2">
-					<Badge variant="outline" class="font-mono text-[10px] tracking-wider uppercase"
+					<Badge variant="outline" class="font-mono text-xs tracking-wider uppercase"
 						>transcripts</Badge
 					>
 					<span class="text-muted-foreground">Everything above, plus</span>
@@ -266,7 +266,7 @@
 					<strong class="font-medium text-foreground">Never recorded, at either tier:</strong>
 					memory content, entity names, your conversations with an AI, or credentials. This is enforced
 					where the row is written, not by policy — a lower tier writes a
-					<code class="font-mono text-[11px]">null</code> into those columns.
+					<code class="font-mono text-xs">null</code> into those columns.
 				</p>
 			</div>
 		</Card.Content>
@@ -339,6 +339,7 @@
 									description:
 										'Counters are untouched — only the expiry of raw query text and returned ids changed.'
 								});
+								void reload();
 							} else {
 								toast.error('Retention must be between 1 and 365 days');
 							}

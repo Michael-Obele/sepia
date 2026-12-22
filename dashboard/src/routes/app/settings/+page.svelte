@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ShieldCheck, Sparkles, LogOut, KeyRound } from '@lucide/svelte';
+	import { ShieldCheck, LogOut, KeyRound } from '@lucide/svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import {
 		Card,
@@ -47,9 +47,7 @@
 				<UserAvatar user={data.user} class="size-10" />
 				<span>{data.user?.name ?? 'Not signed in'}</span>
 				{#if data.user?.plan === 'pro'}
-					<Badge class="gap-1 bg-primary text-primary-foreground">
-						<Sparkles class="size-3" /> Pro
-					</Badge>
+					<Badge class="bg-primary text-primary-foreground">Pro</Badge>
 				{:else}
 					<Badge variant="secondary">Free</Badge>
 				{/if}
