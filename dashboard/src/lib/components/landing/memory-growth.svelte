@@ -1,13 +1,5 @@
 <script lang="ts">
-	import {
-		Area,
-		AreaChart,
-		AnnotationPoint,
-		defaultChartPadding,
-		Highlight,
-		LinearGradient,
-		Tooltip
-	} from 'layerchart';
+	import { Area, AreaChart, defaultChartPadding, Highlight, Tooltip } from 'layerchart';
 
 	// Illustrative growth curve — your graph accumulates as agents work.
 	const data = [
@@ -22,9 +14,9 @@
 	];
 
 	const series = [
-		{ key: 'relations', label: 'Relations', color: 'var(--color-violet-400)' },
-		{ key: 'entities', label: 'Entities', color: 'var(--color-teal-400)' },
-		{ key: 'memories', label: 'Memories', color: 'var(--color-brand)' }
+		{ key: 'relations', label: 'Relations', color: 'var(--chart-3)' },
+		{ key: 'entities', label: 'Entities', color: 'var(--chart-2)' },
+		{ key: 'memories', label: 'Memories', color: 'var(--brand)' }
 	];
 </script>
 
@@ -37,17 +29,8 @@
 	height={340}
 >
 	{#snippet marks({ context })}
-		{#each context.series.series as s, i (s.key)}
-			<LinearGradient
-				stops={s.color
-					? [s.color, 'color-mix(in lch, ' + s.color + ' 8%, transparent)']
-					: undefined}
-				vertical
-			>
-				{#snippet children({ gradient })}
-					<Area seriesKey={s.key} line={{ stroke: s.color }} fill={gradient} fillOpacity={0.35} />
-				{/snippet}
-			</LinearGradient>
+		{#each context.series.series as s (s.key)}
+			<Area seriesKey={s.key} line={{ stroke: s.color }} fill={s.color} fillOpacity={0.25} />
 		{/each}
 		<Highlight lines points />
 	{/snippet}

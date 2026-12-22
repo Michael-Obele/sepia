@@ -29,7 +29,7 @@
 				textAnchor: 'start',
 				dx: 6,
 				dy: 2,
-				class: 'text-xs fill-black stroke-none'
+				class: 'text-xs fill-foreground stroke-none'
 			},
 			tickLength: 0
 		},

@@ -24,21 +24,12 @@
 		]
 	};
 
-	const nodeColors: Record<string, string> = {
-		client: 'var(--color-teal-400)',
-		endpoint: 'var(--color-brand)',
-		server: 'var(--color-violet-400)',
-		db: 'var(--color-amber-400)'
-	};
-
-	// Each flow takes its source node's hue — distinct per stream and tied to
-	// where it comes from. Lighter 300-series variants keep them legible on the
-	// dark background.
-	const flowColors: Record<string, string> = {
-		client: 'var(--color-teal-300)',
-		endpoint: 'var(--color-amber-300)',
-		server: 'var(--color-violet-300)',
-		db: 'var(--color-amber-300)'
+	// One hue per role feeds both the node blocks and their flows.
+	const roleColors: Record<string, string> = {
+		client: 'var(--chart-2)',
+		endpoint: 'var(--brand)',
+		server: 'var(--chart-3)',
+		db: 'var(--chart-4)'
 	};
 
 	const roleLabels: Record<string, string> = {
@@ -49,11 +40,11 @@
 	};
 
 	function nodeColor(node: { type: string }): string {
-		return nodeColors[node.type] ?? 'var(--color-muted)';
+		return roleColors[node.type] ?? 'var(--muted-foreground)';
 	}
 
 	function linkColor(link: { source: { type: string } }): string {
-		return flowColors[link.source.type] ?? 'var(--color-muted)';
+		return roleColors[link.source.type] ?? 'var(--muted-foreground)';
 	}
 </script>
 

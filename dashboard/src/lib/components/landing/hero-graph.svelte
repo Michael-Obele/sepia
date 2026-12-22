@@ -24,12 +24,12 @@
 	// Same type palette as the dashboard graph view, so the hero reads as the
 	// real product surface.
 	const typeColors: Record<string, string> = {
-		person: '#f43f5e',
-		project: '#0ea5e9',
-		tool: '#14b8a6',
-		concept: '#6366f1',
-		preference: '#f59e0b',
-		secret: '#a855f7'
+		person: 'var(--chart-4)',
+		project: 'var(--chart-2)',
+		tool: 'var(--chart-1)',
+		concept: 'var(--chart-3)',
+		preference: 'var(--chart-5)',
+		secret: 'var(--brand)'
 	};
 
 	const typeLabels: Record<string, string> = {
@@ -75,7 +75,7 @@
 	];
 
 	function nodeColor(type: string): string {
-		return typeColors[type] ?? 'hsl(0, 0%, 60%)';
+		return typeColors[type] ?? 'var(--muted-foreground)';
 	}
 
 	function nodeRadius(n: { importance?: number }): number {
@@ -107,26 +107,19 @@
 	});
 </script>
 
-<div
-	class="relative overflow-hidden rounded-2xl border border-brand/15 bg-card/40 shadow-[0_0_0_1px_rgba(212,149,106,0.04),0_24px_60px_-24px_rgba(0,0,0,0.6)]"
->
+<div class="relative overflow-hidden rounded-2xl border border-brand/15 bg-card/40 shadow-lg">
 	<!-- Window chrome -->
 	<div
 		class="flex items-center justify-between border-b border-border/50 px-4 py-2.5"
 		aria-hidden="true"
 	>
 		<div class="flex items-center gap-1.5">
-			<span class="size-2.5 rounded-full bg-rose-500/70"></span>
-			<span class="size-2.5 rounded-full bg-amber-500/70"></span>
-			<span class="size-2.5 rounded-full bg-emerald-500/70"></span>
+			<span class="size-2.5 rounded-full bg-muted-foreground/40"></span>
+			<span class="size-2.5 rounded-full bg-muted-foreground/40"></span>
+			<span class="size-2.5 rounded-full bg-muted-foreground/40"></span>
 		</div>
 		<div class="flex items-center gap-2 text-xs text-muted-foreground">
-			<span class="relative flex size-1.5">
-				<span
-					class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60"
-				></span>
-				<span class="relative inline-flex size-1.5 rounded-full bg-emerald-400"></span>
-			</span>
+			<span class="size-1.5 rounded-full bg-success"></span>
 			<span class="font-mono">sepia · knowledge graph</span>
 		</div>
 	</div>
@@ -188,7 +181,7 @@
 								x={node.x}
 								y={(node.y ?? 0) + nodeRadius(node) + 13}
 								text-anchor="middle"
-								class="pointer-events-none fill-muted-foreground/80 text-[10px] select-none"
+								class="pointer-events-none fill-muted-foreground text-xs select-none"
 							>
 								{node.label}
 							</text>

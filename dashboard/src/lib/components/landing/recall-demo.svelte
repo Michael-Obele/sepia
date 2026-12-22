@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { Sparkles } from '@lucide/svelte';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 
 	type Turn = { from: 'user' | 'agent'; text: string; memory?: string };
@@ -39,15 +38,10 @@
 <div class="rounded-xl border border-border/50 bg-card/40 p-4">
 	<div class="mb-3 flex items-center justify-between">
 		<div class="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-			<span class="relative flex size-1.5">
-				<span
-					class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60"
-				></span>
-				<span class="relative inline-flex size-1.5 rounded-full bg-emerald-400"></span>
-			</span>
+			<span class="size-1.5 rounded-full bg-success"></span>
 			Live recall — no reminders
 		</div>
-		<Badge variant="outline" class="font-mono text-[10px]">sepia · search</Badge>
+		<Badge variant="outline" class="font-mono text-xs">sepia · search</Badge>
 	</div>
 
 	<div class="space-y-3">
@@ -60,8 +54,8 @@
 				>
 					<p class="text-sm leading-relaxed text-foreground">{t.text}</p>
 					{#if t.memory}
-						<p class="mt-1.5 flex items-center gap-1 text-[10px] font-medium text-emerald-400">
-							<Sparkles class="size-3" />
+						<p class="mt-1.5 flex items-center gap-1 text-xs font-medium text-success">
+							<span class="size-1.5 rounded-full bg-success" aria-hidden="true"></span>
 							{t.memory}
 						</p>
 					{/if}
