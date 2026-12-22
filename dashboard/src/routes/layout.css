@@ -8,7 +8,7 @@
 @plugin '@tailwindcss/typography';
 
 /* Dark theme is the default. The light values live in `.light` for anyone
-   who wants to opt in. */
+   who wants to opt in. Text pairs are AAA (7:1); borders clear 3:1. */
 :root {
 	color-scheme: dark;
 	--color-surface-content: var(--popover-foreground);
@@ -32,10 +32,16 @@
 	--muted-foreground: oklch(0.8 0.015 55);
 	--accent: oklch(0.29 0.016 55);
 	--accent-foreground: oklch(0.985 0.005 55);
-	--destructive: oklch(0.72 0.18 22);
-	--border: oklch(0.52 0.015 55);
-	--input: oklch(0.52 0.015 55);
+	--destructive: oklch(0.76 0.16 22);
+	--border: oklch(0.54 0.015 55);
+	--input: oklch(0.54 0.015 55);
 	--ring: oklch(0.75 0.13 55);
+	--success: oklch(0.82 0.13 150);
+	--success-foreground: oklch(0.17 0.02 150);
+	--warning: oklch(0.84 0.13 80);
+	--warning-foreground: oklch(0.18 0.02 80);
+	--info: oklch(0.8 0.1 240);
+	--info-foreground: oklch(0.17 0.02 240);
 	--chart-1: oklch(0.75 0.13 55);
 	--chart-2: oklch(0.78 0.12 70);
 	--chart-3: oklch(0.68 0.12 45);
@@ -48,30 +54,38 @@
 	--sidebar-primary-foreground: oklch(0.17 0.015 55);
 	--sidebar-accent: oklch(0.275 0.015 55);
 	--sidebar-accent-foreground: oklch(0.985 0.005 55);
-	--sidebar-border: oklch(0.5 0.014 55);
+	--sidebar-border: oklch(0.54 0.014 55);
 	--sidebar-ring: oklch(0.75 0.13 55);
 }
 
 .light {
 	color-scheme: light;
+	/* Same sepia hue, darkened so brand text clears AAA on light tints. */
+	--brand: oklch(0.4 0.09 55);
 	--background: oklch(0.985 0.005 55);
 	--foreground: oklch(0.17 0.012 55);
 	--card: oklch(1 0.003 55);
 	--card-foreground: oklch(0.17 0.012 55);
 	--popover: oklch(1 0.003 55);
 	--popover-foreground: oklch(0.17 0.012 55);
-	--primary: oklch(0.58 0.1 55);
+	--primary: oklch(0.42 0.09 55);
 	--primary-foreground: oklch(0.985 0.005 55);
 	--secondary: oklch(0.94 0.015 55);
 	--secondary-foreground: oklch(0.24 0.015 55);
 	--muted: oklch(0.94 0.015 55);
-	--muted-foreground: oklch(0.5 0.02 55);
+	--muted-foreground: oklch(0.42 0.02 55);
 	--accent: oklch(0.94 0.015 55);
 	--accent-foreground: oklch(0.24 0.015 55);
-	--destructive: oklch(0.577 0.245 27.325);
-	--border: oklch(0.9 0.012 55);
-	--input: oklch(0.9 0.012 55);
-	--ring: oklch(0.58 0.1 55);
+	--destructive: oklch(0.47 0.19 28);
+	--border: oklch(0.6 0.02 55);
+	--input: oklch(0.6 0.02 55);
+	--ring: oklch(0.42 0.09 55);
+	--success: oklch(0.38 0.1 150);
+	--success-foreground: oklch(0.99 0.005 150);
+	--warning: oklch(0.4 0.1 75);
+	--warning-foreground: oklch(0.99 0.005 80);
+	--info: oklch(0.4 0.1 245);
+	--info-foreground: oklch(0.99 0.005 245);
 	--chart-1: oklch(0.58 0.1 55);
 	--chart-2: oklch(0.62 0.09 70);
 	--chart-3: oklch(0.5 0.08 45);
@@ -79,12 +93,12 @@
 	--chart-5: oklch(0.38 0.06 55);
 	--sidebar: oklch(0.985 0.005 55);
 	--sidebar-foreground: oklch(0.17 0.012 55);
-	--sidebar-primary: oklch(0.58 0.1 55);
+	--sidebar-primary: oklch(0.42 0.09 55);
 	--sidebar-primary-foreground: oklch(0.985 0.005 55);
 	--sidebar-accent: oklch(0.94 0.015 55);
 	--sidebar-accent-foreground: oklch(0.24 0.015 55);
-	--sidebar-border: oklch(0.9 0.012 55);
-	--sidebar-ring: oklch(0.58 0.1 55);
+	--sidebar-border: oklch(0.6 0.02 55);
+	--sidebar-ring: oklch(0.42 0.09 55);
 }
 
 @theme inline {
@@ -106,6 +120,12 @@
 	--color-input: var(--input);
 	--color-border: var(--border);
 	--color-destructive: var(--destructive);
+	--color-success: var(--success);
+	--color-success-foreground: var(--success-foreground);
+	--color-warning: var(--warning);
+	--color-warning-foreground: var(--warning-foreground);
+	--color-info: var(--info);
+	--color-info-foreground: var(--info-foreground);
 	--color-accent-foreground: var(--accent-foreground);
 	--color-accent: var(--accent);
 	--color-muted-foreground: var(--muted-foreground);
@@ -139,7 +159,51 @@
 	}
 	html {
 		@apply font-sans;
-		/* Smooth-scroll anchor links (e.g. the hero's "Install in one line" → #install) */
-		scroll-behavior: smooth;
+	}
+	/* Smooth-scroll anchor links only when motion is welcome. */
+	@media (prefers-reduced-motion: no-preference) {
+		html {
+			scroll-behavior: smooth;
+		}
+	}
+
+	.skip-link {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: -1px;
+		overflow: hidden;
+		clip: rect(0, 0, 0, 0);
+		white-space: nowrap;
+	}
+	.skip-link:focus {
+		position: fixed;
+		top: 1rem;
+		left: 1rem;
+		z-index: 50;
+		width: auto;
+		height: auto;
+		margin: 0;
+		overflow: visible;
+		clip: auto;
+		white-space: normal;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-md);
+		background: var(--background);
+		padding: 0.5rem 1rem;
+		color: var(--foreground);
+		font-size: 0.875rem;
+		font-weight: 500;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
 	}
 }

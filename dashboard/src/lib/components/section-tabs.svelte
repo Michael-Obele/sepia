@@ -16,8 +16,8 @@
 	// is the single source of truth for which view you are looking at.
 	const active = $derived(items.find((i) => i.href === page.url.pathname)?.href ?? '');
 
-	// `aria-current="page"` is added for free: the primitive marks the trigger
-	// whose value matches `active`, and we render the trigger AS the link.
+	// `aria-current="page"` is not implied by the primitive's `aria-selected`:
+	// the trigger is rendered AS the link, so mark the active one here.
 </script>
 
 <Tabs.Root value={active}>
@@ -25,7 +25,9 @@
 		{#each items as item (item.href)}
 			<Tabs.Trigger value={item.href} class="flex-none">
 				{#snippet child({ props })}
-					<a href={item.href} {...props}>{item.label}</a>
+					<a href={item.href} aria-current={active === item.href ? 'page' : undefined} {...props}
+						>{item.label}</a
+					>
 				{/snippet}
 			</Tabs.Trigger>
 		{/each}

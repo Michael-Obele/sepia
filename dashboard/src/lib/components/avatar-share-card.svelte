@@ -2,7 +2,7 @@
 	import * as Avatar from '$lib/components/ui/avatar/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
-	import { Download, Share2, Sparkles, Copy } from '@lucide/svelte';
+	import { Download, Share2, Copy } from '@lucide/svelte';
 	import { toast } from 'svelte-sonner';
 	import { avatarUrl, avatarPngBlob, initials, type AvatarSource } from '$lib/avatar';
 
@@ -92,19 +92,9 @@
 	that make it shareable (save / send). Deliberately oversized — this is
 	the moment a new user sees their identity on Sepia for the first time.
 -->
-<div
-	class="flex flex-col items-center gap-5 rounded-2xl border bg-linear-to-b from-muted/50 to-transparent p-8 text-center"
->
+<div class="flex flex-col items-center gap-5 rounded-2xl border bg-card p-8 text-center">
 	<div class="relative">
-		<!-- Decorative ring + offset accent so the portrait reads as a "sticker" -->
-		<div
-			class="absolute -inset-2 rounded-full bg-linear-to-tr from-primary/30 via-accent/20 to-transparent blur-md"
-			aria-hidden="true"
-		></div>
-		<Avatar.Root
-			class="relative size-36 border-4 border-background shadow-xl sm:size-44"
-			delayMs={200}
-		>
+		<Avatar.Root class="relative size-36 shadow-xl ring-1 ring-border/60 sm:size-44" delayMs={200}>
 			<Avatar.Image
 				src={avatarUrl(user, 512)}
 				alt={user?.name ? `${user.name}'s avatar` : 'Your avatar'}
@@ -116,8 +106,8 @@
 			>
 		</Avatar.Root>
 		{#if plan === 'pro'}
-			<Badge class="absolute -right-1 -bottom-1 gap-1 bg-primary text-primary-foreground shadow-md">
-				<Sparkles class="size-3" /> Pro
+			<Badge class="absolute -right-1 -bottom-1 bg-primary text-primary-foreground shadow-md">
+				Pro
 			</Badge>
 		{/if}
 	</div>

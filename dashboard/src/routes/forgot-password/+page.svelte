@@ -11,6 +11,7 @@
 	} from '$lib/components/ui/card/index.js';
 	import { authClient } from '$lib/auth-client';
 	import { goto } from '$app/navigation';
+	import { toast } from 'svelte-sonner';
 
 	let { data } = $props();
 
@@ -26,6 +27,7 @@
 	async function submit() {
 		if (!email.trim()) {
 			error = 'Enter your email address.';
+			toast.error(error);
 			return;
 		}
 		error = '';
@@ -69,7 +71,7 @@
 		<CardContent>
 			{#if sent}
 				<div class="flex flex-col items-center gap-3 py-4 text-center">
-					<CheckCircle2 class="size-10 text-emerald-500" />
+					<CheckCircle2 class="size-10 text-success" />
 					<p class="font-medium">Check your inbox</p>
 					<p class="text-sm text-muted-foreground">
 						If an account exists for that email, a reset link is on its way. It expires in 1 hour.
@@ -97,11 +99,13 @@
 								bind:value={email}
 								autocomplete="email"
 								required
+								aria-invalid={Boolean(error)}
+								aria-describedby={error ? 'email-error' : undefined}
 							/>
 						</div>
 					</div>
 					{#if error}
-						<p class="text-sm text-destructive">{error}</p>
+						<p class="text-sm text-destructive" id="email-error" role="alert">{error}</p>
 					{/if}
 					<Button type="submit" class="w-full" disabled={loading}>
 						{loading ? 'Sending…' : 'Send reset link'}

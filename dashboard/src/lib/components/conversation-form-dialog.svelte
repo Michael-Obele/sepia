@@ -54,10 +54,12 @@
 
 	// The save flow lives in the remote form (`ingestConversationData`): the
 	// dialog renders named inputs, the form's enhance callback toasts/closes.
+	const titleIssues = $derived(ingestConversationData.fields.title.issues() ?? []);
+	const summaryIssues = $derived(ingestConversationData.fields.summary.issues() ?? []);
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="max-h-[85svh] max-w-2xl overflow-y-auto">
+	<Dialog.Content class="max-h-[85svh] max-w-2xl overflow-y-auto overscroll-contain">
 		<Dialog.Header>
 			<Dialog.Title>Save conversation</Dialog.Title>
 			<Dialog.Description>
@@ -96,7 +98,15 @@
 							name="title"
 							bind:value={title}
 							placeholder="e.g. Auth migration — Neon vs Supabase"
+							required
+							aria-invalid={titleIssues.length > 0}
+							aria-describedby={titleIssues.length > 0 ? 'conv-title-error' : undefined}
 						/>
+						{#if titleIssues.length > 0}
+							<p class="text-sm text-destructive" id="conv-title-error" role="alert">
+								{titleIssues.map((issue) => issue.message).join(' ')}
+							</p>
+						{/if}
 						<p class="text-xs text-muted-foreground">
 							How you tell conversations apart when resuming.
 						</p>
@@ -127,14 +137,22 @@
 						bind:value={summary}
 						rows={5}
 						placeholder="# Context&#10;# Decisions&#10;# Open questions&#10;# Artifacts (paths, commands, IDs)"
+						required
+						aria-invalid={summaryIssues.length > 0}
+						aria-describedby={summaryIssues.length > 0 ? 'conv-summary-error' : undefined}
 					/>
+					{#if summaryIssues.length > 0}
+						<p class="text-sm text-destructive" id="conv-summary-error" role="alert">
+							{summaryIssues.map((issue) => issue.message).join(' ')}
+						</p>
+					{/if}
 					<p class="text-xs text-muted-foreground">
 						≤4000 chars. Anti-dump: if it doesn't fit, split into more digests with the same
 						conversation ID.
 					</p>
 				</div>
 
-				<div class="grid grid-cols-2 gap-4">
+				<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 					<div class="space-y-2">
 						<Label for="conv-id">Conversation ID</Label>
 						<Input
@@ -230,7 +248,7 @@
 					</p>
 				</div>
 
-				<div class="grid grid-cols-2 gap-4">
+				<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 					<div class="space-y-2">
 						<Label for="conv-source-ai">Source AI</Label>
 						<Input

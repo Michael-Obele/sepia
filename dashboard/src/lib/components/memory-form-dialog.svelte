@@ -80,6 +80,9 @@
 	 */
 	const alwaysOn = $derived(parseTags(tagsText).includes(ALWAYS_TAG));
 
+	const contentIssues = $derived(saveMemory.fields.content.issues() ?? []);
+	const typeIssues = $derived(saveMemory.fields.type.issues() ?? []);
+
 	function setAlways(on: boolean) {
 		const tags = parseTags(tagsText);
 		const next = on ? [...new Set([...tags, ALWAYS_TAG])] : tags.filter((t) => t !== ALWAYS_TAG);
@@ -135,10 +138,18 @@
 						bind:value={content}
 						rows={4}
 						placeholder="What did you learn?"
+						required
+						aria-invalid={contentIssues.length > 0}
+						aria-describedby={contentIssues.length > 0 ? 'mem-content-error' : undefined}
 					/>
+					{#if contentIssues.length > 0}
+						<p class="text-sm text-destructive" id="mem-content-error" role="alert">
+							{contentIssues.map((issue) => issue.message).join(' ')}
+						</p>
+					{/if}
 				</div>
 
-				<div class="grid grid-cols-2 gap-4">
+				<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 					<div class="space-y-2">
 						<Label for="mem-type">Memory type</Label>
 						<select
@@ -146,11 +157,18 @@
 							name="type"
 							bind:value={type}
 							class="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+							aria-invalid={typeIssues.length > 0}
+							aria-describedby={typeIssues.length > 0 ? 'mem-type-error' : undefined}
 						>
 							{#each MEMORY_TYPES as t}
 								<option value={t}>{t}</option>
 							{/each}
 						</select>
+						{#if typeIssues.length > 0}
+							<p class="text-sm text-destructive" id="mem-type-error" role="alert">
+								{typeIssues.map((issue) => issue.message).join(' ')}
+							</p>
+						{/if}
 					</div>
 					<div class="space-y-2">
 						<Label for="mem-ns">Namespace</Label>
@@ -222,7 +240,9 @@
 						/>
 					</div>
 					{#if entityResults.length > 0}
-						<div class="max-h-40 space-y-1 overflow-y-auto rounded-md border p-1">
+						<div
+							class="max-h-40 space-y-1 overflow-y-auto overscroll-contain rounded-md border p-1"
+						>
 							{#each entityResults as e}
 								<button
 									type="button"

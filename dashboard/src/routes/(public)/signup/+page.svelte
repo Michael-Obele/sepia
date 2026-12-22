@@ -17,6 +17,10 @@
 
 	let showPassword = $state(false);
 
+	const nameIssues = $derived(signUp.fields.name.issues() ?? []);
+	const emailIssues = $derived(signUp.fields.email.issues() ?? []);
+	const passwordIssues = $derived(signUp.fields._password.issues() ?? []);
+
 	$effect(() => {
 		if (data.user) goto('/app');
 	});
@@ -49,6 +53,8 @@
 							// layout load so `data.user` reflects it before rendering /app.
 							await invalidateAll();
 							await goto('/app');
+						} else {
+							toast.error(form.fields.allIssues()?.[0]?.message ?? 'Check the form fields.');
 						}
 					} catch (e) {
 						toast.error((e as Error)?.message ?? 'Sign-up failed.');
@@ -65,11 +71,16 @@
 							placeholder="e.g. Ada Lovelace"
 							class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 pl-9 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
 							{...signUp.fields.name.as('text')}
+							autocomplete="name"
+							aria-invalid={nameIssues.length > 0}
+							aria-describedby={nameIssues.length > 0 ? 'name-error' : undefined}
 						/>
 					</div>
-					{#each signUp.fields.name.issues() ?? [] as issue (issue.message)}
-						<p class="text-sm text-destructive">{issue.message}</p>
-					{/each}
+					{#if nameIssues.length > 0}
+						<p class="text-sm text-destructive" id="name-error" role="alert">
+							{nameIssues.map((issue) => issue.message).join(' ')}
+						</p>
+					{/if}
 				</div>
 				<div class="space-y-2">
 					<Label for="email">Email</Label>
@@ -80,11 +91,16 @@
 							placeholder="you@example.com"
 							class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 pl-9 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
 							{...signUp.fields.email.as('email')}
+							autocomplete="email"
+							aria-invalid={emailIssues.length > 0}
+							aria-describedby={emailIssues.length > 0 ? 'email-error' : undefined}
 						/>
 					</div>
-					{#each signUp.fields.email.issues() ?? [] as issue (issue.message)}
-						<p class="text-sm text-destructive">{issue.message}</p>
-					{/each}
+					{#if emailIssues.length > 0}
+						<p class="text-sm text-destructive" id="email-error" role="alert">
+							{emailIssues.map((issue) => issue.message).join(' ')}
+						</p>
+					{/if}
 				</div>
 				<div class="space-y-2">
 					<Label for="password">Password</Label>
@@ -98,6 +114,9 @@
 							class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 pr-10 pl-9 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
 							{...signUp.fields._password.as('password')}
 							type={showPassword ? 'text' : 'password'}
+							autocomplete="new-password"
+							aria-invalid={passwordIssues.length > 0}
+							aria-describedby={passwordIssues.length > 0 ? 'password-error' : undefined}
 						/>
 						<Button
 							type="button"
@@ -115,9 +134,11 @@
 							{/if}
 						</Button>
 					</div>
-					{#each signUp.fields._password.issues() ?? [] as issue (issue.message)}
-						<p class="text-sm text-destructive">{issue.message}</p>
-					{/each}
+					{#if passwordIssues.length > 0}
+						<p class="text-sm text-destructive" id="password-error" role="alert">
+							{passwordIssues.map((issue) => issue.message).join(' ')}
+						</p>
+					{/if}
 				</div>
 				<Button type="submit" class="w-full" disabled={signUp.pending > 0}>
 					{signUp.pending > 0 ? 'Creating account…' : 'Create account'}

@@ -19,7 +19,7 @@
 
 <svelte:head>
 	<link rel="icon" type="image/svg+xml" href={favicon} />
-	<meta name="theme-color" content="#D4956A" />
+	<meta name="theme-color" content="oklch(0.14 0.01 55)" />
 </svelte:head>
 
 {@render children()}

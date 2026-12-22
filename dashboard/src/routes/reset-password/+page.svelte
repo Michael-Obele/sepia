@@ -12,6 +12,7 @@
 	import { authClient } from '$lib/auth-client';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
+	import { toast } from 'svelte-sonner';
 
 	let { data } = $props();
 
@@ -32,14 +33,17 @@
 	async function submit() {
 		if (!token) {
 			error = 'This reset link is invalid or expired. Request a new one.';
+			toast.error(error);
 			return;
 		}
 		if (password.length < 8) {
 			error = 'Password must be at least 8 characters.';
+			toast.error(error);
 			return;
 		}
 		if (password !== confirm) {
 			error = 'Passwords do not match.';
+			toast.error(error);
 			return;
 		}
 		error = '';
@@ -51,6 +55,7 @@
 			});
 			if (resetError) {
 				error = resetError.message ?? 'Reset failed. The link may have expired.';
+				toast.error(error);
 				return;
 			}
 			showPassword = false;
@@ -58,6 +63,7 @@
 			done = true;
 		} catch (e) {
 			error = (e as Error)?.message ?? 'Reset failed.';
+			toast.error(error);
 		} finally {
 			loading = false;
 		}
@@ -82,7 +88,7 @@
 		<CardContent>
 			{#if done}
 				<div class="flex flex-col items-center gap-3 py-4 text-center">
-					<CheckCircle2 class="size-10 text-emerald-500" />
+					<CheckCircle2 class="size-10 text-success" />
 					<p class="font-medium">Password updated</p>
 					<p class="text-sm text-muted-foreground">You can now sign in with your new password.</p>
 					<Button class="w-full" onclick={() => goto('/app')}>Sign in</Button>
@@ -118,6 +124,8 @@
 								bind:value={password}
 								autocomplete="new-password"
 								required
+								aria-invalid={Boolean(error)}
+								aria-describedby={error ? 'password-error' : undefined}
 							/>
 							<Button
 								type="button"
@@ -150,6 +158,8 @@
 								bind:value={confirm}
 								autocomplete="new-password"
 								required
+								aria-invalid={Boolean(error)}
+								aria-describedby={error ? 'password-error' : undefined}
 							/>
 							<Button
 								type="button"
@@ -169,7 +179,7 @@
 						</div>
 					</div>
 					{#if error}
-						<p class="text-sm text-destructive">{error}</p>
+						<p class="text-sm text-destructive" id="password-error" role="alert">{error}</p>
 					{/if}
 					<Button type="submit" class="w-full" disabled={loading}>
 						{loading ? 'Resetting…' : 'Reset password'}

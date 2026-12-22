@@ -83,9 +83,17 @@
 			<Sidebar.Menu>
 				{#each memory as item (item.href)}
 					<Sidebar.MenuItem>
-						<Sidebar.MenuButton isActive={isActive(item.href)} tooltipContent={item.label}>
+						<Sidebar.MenuButton
+							isActive={isActive(item.href)}
+							tooltipContent={item.label}
+							class="min-h-11 md:min-h-8"
+						>
 							{#snippet child({ props })}
-								<a href={item.href} {...props}>
+								<a
+									href={item.href}
+									aria-current={isActive(item.href) ? 'page' : undefined}
+									{...props}
+								>
 									<item.icon />
 									<span>{item.label}</span>
 								</a>
@@ -100,9 +108,17 @@
 			<Sidebar.Menu>
 				{#each configure as item (item.href)}
 					<Sidebar.MenuItem>
-						<Sidebar.MenuButton isActive={isActive(item.href)} tooltipContent={item.label}>
+						<Sidebar.MenuButton
+							isActive={isActive(item.href)}
+							tooltipContent={item.label}
+							class="min-h-11 md:min-h-8"
+						>
 							{#snippet child({ props })}
-								<a href={item.href} {...props}>
+								<a
+									href={item.href}
+									aria-current={isActive(item.href) ? 'page' : undefined}
+									{...props}
+								>
 									<item.icon />
 									<span>{item.label}</span>
 								</a>
@@ -119,9 +135,17 @@
 				<!-- Identity row: the avatar is the fastest "who am I signed in as".
 				     It goes to Settings → Profile, the one place account changes
 				     are made — this used to be a separate /app/account route. -->
-				<Sidebar.MenuButton onclick={() => goto('/app/settings')} tooltipContent="Settings">
+				<Sidebar.MenuButton
+					onclick={() => goto('/app/settings')}
+					tooltipContent="Settings"
+					class="min-h-11 md:min-h-8"
+				>
 					{#snippet child({ props })}
-						<a href="/app/settings" {...props}>
+						<a
+							href="/app/settings"
+							aria-current={isActive('/app/settings') ? 'page' : undefined}
+							{...props}
+						>
 							{#if user}
 								<UserAvatar {user} class="size-8" />
 								<div class="grid flex-1 text-left leading-tight">
@@ -137,7 +161,11 @@
 				</Sidebar.MenuButton>
 			</Sidebar.MenuItem>
 			<Sidebar.MenuItem>
-				<Sidebar.MenuButton onclick={handleLogout} tooltipContent="Sign out">
+				<Sidebar.MenuButton
+					onclick={handleLogout}
+					tooltipContent="Sign out"
+					class="min-h-11 md:min-h-8"
+				>
 					<LogOut />
 					<span>Sign out</span>
 				</Sidebar.MenuButton>

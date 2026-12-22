@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Plus, Pencil, Trash2, Archive, ChevronUp, ChevronDown } from '@lucide/svelte';
+	import { Pencil, Trash2, Archive, ChevronUp, ChevronDown } from '@lucide/svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Card, CardContent, CardHeader } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -258,7 +258,7 @@
 
 		{#if briefing.truncated}
 			<div
-				class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-600 bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100"
+				class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-brand/40 bg-brand/5 p-3 text-sm text-foreground"
 				role="status"
 			>
 				{#if !showAll}

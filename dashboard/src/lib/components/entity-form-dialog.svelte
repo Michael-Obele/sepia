@@ -41,6 +41,8 @@
 
 	// The save flow lives in the remote form (`saveEntity`): this dialog renders
 	// named inputs (plus hidden id/importance), the enhance callback toasts.
+	const nameIssues = $derived(saveEntity.fields.name.issues() ?? []);
+	const typeIssues = $derived(saveEntity.fields.type.issues() ?? []);
 </script>
 
 <Dialog.Root bind:open>
@@ -76,10 +78,23 @@
 				<input {...saveEntity.fields.id.as('hidden', String(entity?.id ?? ''))} />
 				<div class="space-y-2">
 					<Label for="ent-name">Name</Label>
-					<Input id="ent-name" name="name" bind:value={name} placeholder="e.g. Bun" />
+					<Input
+						id="ent-name"
+						name="name"
+						bind:value={name}
+						placeholder="e.g. Bun"
+						required
+						aria-invalid={nameIssues.length > 0}
+						aria-describedby={nameIssues.length > 0 ? 'ent-name-error' : undefined}
+					/>
+					{#if nameIssues.length > 0}
+						<p class="text-sm text-destructive" id="ent-name-error" role="alert">
+							{nameIssues.map((issue) => issue.message).join(' ')}
+						</p>
+					{/if}
 				</div>
 
-				<div class="grid grid-cols-2 gap-4">
+				<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 					<div class="space-y-2">
 						<Label for="ent-type">Entity type</Label>
 						<select
@@ -87,11 +102,18 @@
 							name="type"
 							bind:value={type}
 							class="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+							aria-invalid={typeIssues.length > 0}
+							aria-describedby={typeIssues.length > 0 ? 'ent-type-error' : undefined}
 						>
 							{#each ENTITY_TYPES as t}
 								<option value={t}>{t}</option>
 							{/each}
 						</select>
+						{#if typeIssues.length > 0}
+							<p class="text-sm text-destructive" id="ent-type-error" role="alert">
+								{typeIssues.map((issue) => issue.message).join(' ')}
+							</p>
+						{/if}
 					</div>
 					<div class="space-y-2">
 						<Label for="ent-ns">Namespace</Label>
@@ -99,12 +121,19 @@
 							id="ent-ns"
 							name="namespace"
 							bind:value={namespace}
-							class="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+							disabled={Boolean(entity?.id)}
+							class="h-9 w-full rounded-md border border-input bg-background px-3 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+							aria-describedby={entity?.id ? 'ent-ns-note' : undefined}
 						>
 							{#each namespaces as n}
 								<option value={n}>{n}</option>
 							{/each}
 						</select>
+						{#if entity?.id}
+							<p class="text-xs text-muted-foreground" id="ent-ns-note">
+								Namespace cannot be changed after creation.
+							</p>
+						{/if}
 					</div>
 				</div>
 

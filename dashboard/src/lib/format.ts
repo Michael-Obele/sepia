@@ -37,24 +37,24 @@ export function importancePct(importance: number | null | undefined): number {
 	return Math.round((importance ?? 0.5) * 100);
 }
 
-/** Tailwind badge classes per memory type. */
+/** Tailwind badge classes per memory type (semantic tokens only). */
 export const TYPE_BADGE: Record<MemoryType, string> = {
-	fact: 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300',
-	observation: 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300',
-	preference: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
-	instruction: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+	fact: 'bg-info/15 text-info',
+	observation: 'bg-primary/15 text-primary',
+	preference: 'bg-warning/15 text-warning',
+	instruction: 'bg-success/15 text-success'
 };
 
 /** Tailwind badge classes per entity type (fallback for unknown types). */
 export function entityTypeBadge(type: string): string {
 	const map: Record<string, string> = {
-		person: 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300',
-		project: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300',
-		tool: 'bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300',
-		concept: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300',
-		repo: 'bg-zinc-200 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200'
+		person: 'bg-primary/15 text-primary',
+		project: 'bg-info/15 text-info',
+		tool: 'bg-success/15 text-success',
+		concept: 'bg-warning/15 text-warning',
+		repo: 'bg-muted text-muted-foreground'
 	};
-	return map[type] ?? 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300';
+	return map[type] ?? 'bg-muted text-muted-foreground';
 }
 
 /** Truncate long text with an ellipsis. */
@@ -66,18 +66,18 @@ export function truncate(text: string, max = 160): string {
 /** Tailwind badge classes per source AI (conversation digests). */
 export function sourceBadge(ai: string | null | undefined): string {
 	const map: Record<string, string> = {
-		'claude-code': 'bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300',
-		'claude-desktop': 'bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300',
-		copilot: 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300',
-		'github-copilot': 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300',
-		codex: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-300',
-		chatgpt: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
-		grok: 'bg-zinc-200 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200',
-		gemini: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300',
-		dashboard: 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300'
+		'claude-code': 'bg-primary/15 text-primary',
+		'claude-desktop': 'bg-primary/15 text-primary',
+		copilot: 'bg-info/15 text-info',
+		'github-copilot': 'bg-info/15 text-info',
+		codex: 'bg-success/15 text-success',
+		chatgpt: 'bg-success/15 text-success',
+		grok: 'bg-muted text-muted-foreground',
+		gemini: 'bg-info/15 text-info',
+		dashboard: 'bg-warning/15 text-warning'
 	};
 	const key = (ai ?? '').toLowerCase();
-	return map[key] ?? 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300';
+	return map[key] ?? 'bg-muted text-muted-foreground';
 }
 
 /** Extract the source AI from a memory row (source column or metadata.source_ai). */
@@ -90,7 +90,14 @@ export function sourceAi(m: { source?: string | null; metadata?: unknown }): str
 /** Extract the source ref (session path / share URL) from digest metadata. */
 export function sourceRef(m: { metadata?: unknown }): string {
 	const meta = m.metadata as Record<string, unknown> | null | undefined;
-	return typeof meta?.source_ref === 'string' ? meta.source_ref : '';
+	const raw = typeof meta?.source_ref === 'string' ? meta.source_ref.trim() : '';
+	if (!raw) return '';
+	try {
+		const url = new URL(raw);
+		return url.protocol === 'http:' || url.protocol === 'https:' ? raw : '';
+	} catch {
+		return '';
+	}
 }
 
 /** Conversation statuses with display labels. */
@@ -100,9 +107,9 @@ export type ConversationStatus = (typeof CONVERSATION_STATUSES)[number];
 /** Tailwind badge classes per conversation status. */
 export function statusBadge(status: string): string {
 	const map: Record<string, string> = {
-		active: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
-		paused: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
-		done: 'bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'
+		active: 'bg-success/15 text-success',
+		paused: 'bg-warning/15 text-warning',
+		done: 'bg-muted text-muted-foreground'
 	};
 	return map[status] ?? map.active;
 }
@@ -120,13 +127,13 @@ export function conversationStatus(m: { metadata?: unknown }): ConversationStatu
  * Human-readable conversation title. Fallback chain:
  * metadata.title → first `# ` heading in the digest content → conversation_id.
  */
-export function conversationTitle(m: {
-	metadata?: unknown;
-	content?: string | null;
-}): string {
+export function conversationTitle(m: { metadata?: unknown; content?: string | null }): string {
 	const meta = m.metadata as Record<string, unknown> | null | undefined;
 	if (typeof meta?.title === 'string' && meta.title.trim()) return meta.title.trim();
-	const firstLine = String(m.content ?? '').split('\n')[0]?.trim() ?? '';
+	const firstLine =
+		String(m.content ?? '')
+			.split('\n')[0]
+			?.trim() ?? '';
 	const heading = firstLine.match(/^#\s+(.+)$/)?.[1];
 	if (heading) return heading.trim();
 	if (typeof meta?.conversation_id === 'string' && meta.conversation_id) {

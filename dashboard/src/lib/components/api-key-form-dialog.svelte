@@ -38,6 +38,7 @@
 	});
 
 	const canSubmit = $derived(name.trim().length > 0);
+	const nameIssues = $derived(saveApiKey.fields.name.issues() ?? []);
 </script>
 
 <Dialog.Root bind:open>
@@ -87,8 +88,15 @@
 						maxlength={64}
 						placeholder="e.g. Claude Code — laptop"
 						autocomplete="off"
+						aria-invalid={nameIssues.length > 0}
+						aria-describedby={nameIssues.length > 0 ? 'apikey-name-error' : 'apikey-name-hint'}
 					/>
-					<p class="text-xs text-muted-foreground">
+					{#if nameIssues.length > 0}
+						<p class="text-sm text-destructive" id="apikey-name-error" role="alert">
+							{nameIssues.map((issue) => issue.message).join(' ')}
+						</p>
+					{/if}
+					<p class="text-xs text-muted-foreground" id="apikey-name-hint">
 						{editing
 							? 'Shown next to the key in your key list.'
 							: 'Name it after the tool or machine that uses it. You can rename it later.'}
