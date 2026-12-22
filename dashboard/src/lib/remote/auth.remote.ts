@@ -2,7 +2,7 @@ import { command, form } from '$app/server';
 import * as v from 'valibot';
 import { env } from '$env/dynamic/private';
 import { deleteOtherSessions, deleteSessionByToken } from '@sepia/shared';
-import { forgetSession, requireAuth } from '$lib/server/auth';
+import { forgetSession, refreshSessionForToken, requireAuth } from '$lib/server/auth';
 import { db } from '$lib/server/db';
 import { clearSessionToken, readSessionToken, writeSessionToken } from '$lib/server/cookies';
 
@@ -141,23 +141,30 @@ export const signUp = form(SignUpSchema, async ({ name, email, _password }) => {
  * Deleting the row IS the revocation (sessions are validated by DB lookup, not
  * by the cookie's signature), and doing it here keeps sign-out independent of
  * Better Auth's `/api/auth/sign-out`: no bearer token and no extra round trip.
- * A failure must not leave the user stuck signed in locally, so the cookie is
- * cleared either way.
+ * If the delete fails the cookie is kept: clearing it would only hide a session
+ * that is still live, and the user could not retry.
  */
 export const signOut = command(async () => {
 	const token = readSessionToken();
 	if (token) {
-		// Drop the memoised session FIRST. The row delete is the real revocation,
-		// but without this the instance would keep serving the cached user for up
-		// to SESSION_CACHE_TTL_MS (see $lib/server/auth).
+		await deleteSessionByToken(db(), token);
 		forgetSession(token);
-		try {
-			await deleteSessionByToken(db(), token);
-		} catch (e) {
-			console.warn('[signOut] session delete failed', e);
-		}
 	}
 	clearSessionToken();
+});
+
+/**
+ * Re-issue the session cookie with a fresh 7-day maxAge and slide the DB
+ * expiry when stale. A command, because cookie writes are only allowed there.
+ * The raw token stays server-side.
+ */
+export const refreshSession = command(async () => {
+	await requireAuth();
+	const token = readSessionToken();
+	if (!token) throw new Error('No active session');
+	await refreshSessionForToken(token);
+	writeSessionToken(token);
+	return { ok: true };
 });
 
 /**

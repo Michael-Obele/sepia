@@ -3,7 +3,7 @@ import * as v from 'valibot';
 import { db } from '$lib/server/db';
 import { requireAuth } from '$lib/server/auth';
 import { apiKeysQuery, isLocalClient, oauthClients, oauthTokens, type Db } from '@sepia/shared';
-import { eq, and, desc } from 'drizzle-orm';
+import { eq, and, desc, inArray } from 'drizzle-orm';
 
 export interface ConnectionRow {
 	id: string;
@@ -148,20 +148,25 @@ export const getConnectPage = query(async (): Promise<ConnectPage> => {
 /** Disconnect (revoke + delete) a Web AI connection. Only the owner can do this. */
 export const disconnectConnection = command(v.string(), async (clientId): Promise<{ ok: true }> => {
 	const user = await requireAuth();
-	const rows = await db()
-		.select()
+	const sql = db();
+	const owned = await sql
+		.select({ clientId: oauthClients.clientId })
 		.from(oauthClients)
 		.where(and(eq(oauthClients.clientId, clientId), eq(oauthClients.ownerId, user.id)));
-	if (rows.length === 0) throw new Error('Connection not found');
+	if (owned.length === 0) throw new Error('Connection not found');
+	const ownedClientIds = owned.map((row) => row.clientId);
 
-	// Revoke all tokens for this client
-	await db()
-		.update(oauthTokens)
-		.set({ revokedAt: new Date() })
-		.where(eq(oauthTokens.clientId, clientId));
-
-	// Delete the client row — frees the quota slot
-	await db().delete(oauthClients).where(eq(oauthClients.clientId, clientId));
+	// One batch = one transaction: revoke this owner's tokens and delete the
+	// client together, so a failure cannot leave a half-disconnected state.
+	await sql.batch([
+		sql
+			.update(oauthTokens)
+			.set({ revokedAt: new Date() })
+			.where(inArray(oauthTokens.clientId, ownedClientIds)),
+		sql
+			.delete(oauthClients)
+			.where(and(eq(oauthClients.clientId, clientId), eq(oauthClients.ownerId, user.id)))
+	]);
 
 	return { ok: true };
 });

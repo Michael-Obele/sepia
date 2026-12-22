@@ -120,7 +120,8 @@ export const saveMemory = form(
 		const user = await requireAuth();
 		const fields = { content, type, importance, entity_ids, tags: parseTags(tags) };
 		if (id) {
-			return updateMemory(db(), user.id, id, v.parse(MemoryUpdateInput, fields));
+			// Update also carries namespace: MemoryUpdateInput supports a move.
+			return updateMemory(db(), user.id, id, v.parse(MemoryUpdateInput, { ...fields, namespace }));
 		}
 		return createMemory(
 			db(),

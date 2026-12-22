@@ -137,6 +137,13 @@ function otherVariantId(variantId: string): string {
 export const createCheckout = command(BillingPeriod, async (period): Promise<CheckoutResult> => {
 	const user = await requireAuth();
 
+	// Server-side gate: a paid account uses the billing portal, never a second checkout.
+	if (user.plan !== 'free') {
+		throw new Error(
+			'You are already on the Pro plan. Manage your subscription from the billing portal.'
+		);
+	}
+
 	// Read and validate ALL config BEFORE the network try/catch. Inside it, a
 	// config error would be caught by the network handler and reported to the
 	// customer as "could not reach the payment provider" — wrong message, and

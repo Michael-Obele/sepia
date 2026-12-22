@@ -31,8 +31,11 @@ type SessionWithUser = NonNullable<Awaited<ReturnType<typeof getSessionWithUser>
  */
 const SESSION_CACHE_TTL_MS = 30_000;
 
-/** token → resolved user (or null), with a hard expiry. */
-const sessionCache = new Map<string, { user: UserRow | null; expiresAt: number }>();
+/** Upper bound on cached tokens, so a busy instance cannot grow without limit. */
+const SESSION_CACHE_MAX = 500;
+
+/** token → resolved user, with a hard expiry and a size cap (see cacheSession). */
+const sessionCache = new Map<string, { user: UserRow; expiresAt: number }>();
 
 /**
  * Server-side auth for remote functions and loads. The session token lives in
@@ -68,15 +71,37 @@ export async function getSessionUser(): Promise<UserRow | null> {
 	//    fresh serverless invocations. A warm Netlify instance serves a whole
 	//    click-through without re-reading the session.
 	const cached = sessionCache.get(token);
-	if (cached && cached.expiresAt > Date.now()) {
-		locals.user = cached.user;
-		return cached.user;
+	if (cached) {
+		if (cached.expiresAt > Date.now()) {
+			locals.user = cached.user;
+			return cached.user;
+		}
+		sessionCache.delete(token);
 	}
 
 	const user = await lookupSessionUser(token);
 	locals.user = user;
-	sessionCache.set(token, { user, expiresAt: Date.now() + SESSION_CACHE_TTL_MS });
+	// Never cache a miss: invalid tokens are cheap to re-check and caching them
+	// would let one grow the map unbounded.
+	if (user) cacheSession(token, user);
 	return user;
+}
+
+/**
+ * Bounded insert: drop expired entries, then evict oldest-inserted tokens over
+ * the cap. Map preserves insertion order, so the first key is the oldest.
+ */
+function cacheSession(token: string, user: UserRow): void {
+	const now = Date.now();
+	for (const [key, entry] of sessionCache) {
+		if (entry.expiresAt <= now) sessionCache.delete(key);
+	}
+	sessionCache.set(token, { user, expiresAt: now + SESSION_CACHE_TTL_MS });
+	while (sessionCache.size > SESSION_CACHE_MAX) {
+		const oldest = sessionCache.keys().next().value;
+		if (oldest === undefined) break;
+		sessionCache.delete(oldest);
+	}
 }
 
 /**
@@ -150,6 +175,17 @@ async function renewSessionIfStale(
 	// `sessions.token` holds the bare sessionId, not the signed token.
 	const sessionId = token.split('.')[0] ?? token;
 	await slideSession(sql, sessionId, session.createdAt, SESSION_TTL_MS, SESSION_MAX_LIFETIME_MS);
+}
+
+/**
+ * Re-read the current token and slide its expiry when stale. `refreshSession`
+ * in auth.remote re-issues the cookie on top of this.
+ */
+export async function refreshSessionForToken(token: string): Promise<void> {
+	const sql = db();
+	const found = await getSessionWithUser(sql, token);
+	if (!found) error(401, 'Session expired — please sign in again');
+	await renewSessionIfStale(sql, token, found.session);
 }
 
 /** Resolve the signed-in user or fail the request with a 401. */
