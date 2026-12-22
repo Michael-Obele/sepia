@@ -604,6 +604,48 @@ if (hasDb) {
       `${tagSearch.hits.length} hits`,
     );
 
+    // ── Context pack: budgeted by default, uncapped on request ──────────────
+    const ctx = (await callTool("manage_memory", {
+      action: "context",
+      namespace: ns,
+      task: "cold starts",
+    })) as {
+      mode: string;
+      budget_tokens: number | null;
+      tokens: number;
+      total_items: number;
+      returned: number;
+      items: unknown[];
+    };
+    check(
+      "context defaults to budget mode with the default budget",
+      ctx.mode === "budget" &&
+        ctx.budget_tokens === 800 &&
+        ctx.tokens <= 800 &&
+        ctx.returned === ctx.items.length,
+      `mode=${ctx.mode} budget=${ctx.budget_tokens} tokens=${ctx.tokens} items=${ctx.returned}/${ctx.total_items}`,
+    );
+    const ctxFull = (await callTool("manage_memory", {
+      action: "context",
+      namespace: ns,
+      full: true,
+    })) as {
+      mode: string;
+      budget_tokens: number | null;
+      truncated: boolean;
+      items: Array<{ content: string }>;
+      text: string;
+    };
+    check(
+      "context full mode has no budget and returns content",
+      ctxFull.mode === "full" &&
+        ctxFull.budget_tokens === null &&
+        ctxFull.truncated === false &&
+        ctxFull.items.length >= ctx.items.length &&
+        ctxFull.items.some((i) => i.content.includes("cold starts")),
+      `mode=${ctxFull.mode} budget=${ctxFull.budget_tokens} items=${ctxFull.items.length}`,
+    );
+
     // Memory batch_update: reclassify by content match.
     const memBatch = (await callTool("manage_memory", {
       action: "batch_update",
@@ -647,6 +689,36 @@ if (hasDb) {
       requery.memories.length === 0,
       `${requery.memories.length} at importance ≥ 0.5 (expected 0)`,
     );
+
+    // ── Credential-shaped tokens are masked on write ────────────────────────
+    const fakeKey = "sepia_" + "SmokeTestKey".repeat(3);
+    const secretMem = (await callTool("manage_memory", {
+      action: "create",
+      memory: {
+        content: `Smoke secret marker ${fakeKey} must never be stored verbatim`,
+        namespace: ns,
+      },
+    })) as { memory: { id: string; content: string } };
+    check(
+      "memory create masks a sepia_ token",
+      secretMem.memory.content.includes("[redacted:secret]") &&
+        !secretMem.memory.content.includes(fakeKey),
+      `masked=${secretMem.memory.content.includes("[redacted:secret]")}`,
+    );
+    const storedSecret = (await callTool("manage_memory", {
+      action: "get",
+      id: secretMem.memory.id,
+    })) as { memory: { content: string } };
+    check(
+      "the masked token is what persists",
+      storedSecret.memory.content.includes("[redacted:secret]") &&
+        !storedSecret.memory.content.includes(fakeKey),
+      `masked=${storedSecret.memory.content.includes("[redacted:secret]")}`,
+    );
+    await callTool("manage_memory", {
+      action: "delete",
+      id: secretMem.memory.id,
+    });
 
     // REGRESSION (2026-09-29 silent-arg-drop): `q` used to be missing from
     // MemoryToolInput, so it was stripped before the handler and the query
@@ -882,6 +954,80 @@ if (hasDb) {
       "REST telemetry rejects an unknown tier",
       telBadTier.status === 422,
       `status ${telBadTier.status}`,
+    );
+
+    // ── Export / import round-trip (throwaway namespace only) ──────────────
+    const authHeaders: Record<string, string> = token
+      ? { authorization: `Bearer ${token}` }
+      : {};
+    const exportRes = await fetch(`${restBase}/api/export`, {
+      headers: authHeaders,
+    });
+    const exportJson = (await exportRes.json()) as {
+      counts?: Record<string, number>;
+      memories?: Array<{ namespace?: string }>;
+    };
+    check(
+      "REST export returns the bundle with exact counts",
+      exportRes.status === 200 &&
+        typeof exportJson.counts?.memories === "number" &&
+        exportJson.memories?.some((m) => m.namespace === ns) === true,
+      `status ${exportRes.status} memories=${exportJson.counts?.memories}`,
+    );
+    const ndRes = await fetch(`${restBase}/api/export?format=ndjson`, {
+      headers: authHeaders,
+    });
+    const ndRecords = (await ndRes.text())
+      .split("\n")
+      .filter((line) => line.trim())
+      .map(
+        (line) =>
+          JSON.parse(line) as {
+            kind: string;
+            data?: { namespace?: string; name?: string };
+          },
+      );
+    check(
+      "REST export ndjson is tagged records ending in counts",
+      ndRes.status === 200 &&
+        ndRecords.length > 0 &&
+        ndRecords.every((r) => typeof r.kind === "string") &&
+        ndRecords[ndRecords.length - 1]?.kind === "counts",
+      `status ${ndRes.status} records=${ndRecords.length}`,
+    );
+    // Re-import only this namespace's records in skip mode: a no-op round-trip
+    // that cannot touch another namespace or account.
+    const ioLines = ndRecords.filter(
+      (r) =>
+        r.kind === "counts" ||
+        (r.kind === "namespace" && r.data?.name === ns) ||
+        (r.kind === "memory" && r.data?.namespace === ns),
+    );
+    const importRes = await fetch(`${restBase}/api/import?mode=skip`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/x-ndjson",
+        ...authHeaders,
+      },
+      body: ioLines.map((r) => JSON.stringify(r)).join("\n"),
+    });
+    const importJson = (await importRes.json()) as {
+      memories?: { skipped?: number; inserted?: number };
+    };
+    check(
+      "REST import ndjson in skip mode is a no-op round-trip",
+      importRes.status === 200 &&
+        (importJson.memories?.skipped ?? 0) >= 1 &&
+        (importJson.memories?.inserted ?? 0) === 0,
+      `status ${importRes.status} skipped=${importJson.memories?.skipped} inserted=${importJson.memories?.inserted}`,
+    );
+    const badFormat = await fetch(`${restBase}/api/export?format=csv`, {
+      headers: authHeaders,
+    });
+    check(
+      "REST export rejects an unknown format",
+      badFormat.status === 422,
+      `status ${badFormat.status}`,
     );
 
     await callTool("manage_namespace", { action: "delete", name: ns });

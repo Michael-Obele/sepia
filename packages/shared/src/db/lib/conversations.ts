@@ -9,7 +9,11 @@ import {
 } from "../schema.ts";
 import { normalizeEntityType, normalizeTags } from "../../types.ts";
 import { resolveNamespaceId } from "./util.ts";
-import { applyAccountRedactions, findForeignAccountEmails } from "./redact.ts";
+import {
+  applyAccountRedactions,
+  applySecretRedactions,
+  findForeignAccountEmails,
+} from "./redact.ts";
 import { MEMORY_DETAIL_COLUMNS } from "./list-columns.ts";
 
 export interface ConversationEntityInput {
@@ -59,8 +63,9 @@ export const DIGEST_IMPORTANCE = 0.85;
 export const CONVERSATION_TAG = "conversation";
 
 /**
- * Mask every foreign-ACCOUNT address across a whole ingest payload: one lookup over a
- * flattened field list, not one per field. Returns the same object when nothing matches.
+ * Mask foreign-ACCOUNT addresses and credential-shaped tokens across a whole ingest
+ * payload: one lookup over a flattened field list, not one per field. Secrets are masked
+ * even when no account address matched.
  */
 async function redactConversation(
   db: Db,
@@ -79,8 +84,10 @@ async function redactConversation(
     ...(input.entities ?? []).map((e) => e.summary ?? ""),
   ];
   const emails = await findForeignAccountEmails(db, ownerId, fields);
-  if (emails.length === 0) return input;
-  const r = (text: string) => applyAccountRedactions(text, emails);
+  const r = (text: string) =>
+    applySecretRedactions(
+      emails.length ? applyAccountRedactions(text, emails) : text,
+    ).text;
   return {
     ...input,
     summary: r(input.summary),
@@ -95,9 +102,11 @@ async function redactConversation(
       : {}),
     ...(input.entities
       ? {
-          entities: input.entities.map((e) =>
-            e.summary ? { ...e, summary: r(e.summary) } : e,
-          ),
+          entities: input.entities.map((e) => ({
+            ...e,
+            name: r(e.name),
+            ...(e.summary ? { summary: r(e.summary) } : {}),
+          })),
         }
       : {}),
   };

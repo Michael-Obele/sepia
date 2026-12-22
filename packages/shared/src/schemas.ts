@@ -4,6 +4,8 @@ import {
   BRIEFING_CHARS_MAX,
   BRIEFING_DETAIL_DEFAULT,
   BRIEFING_DETAILS,
+  CONTEXT_BUDGET_DEFAULT,
+  CONTEXT_BUDGET_MAX,
   SEARCH_ENGINES,
   DEFAULT_IMPORTANCE,
   DEFAULT_NAMESPACE,
@@ -376,6 +378,22 @@ export const SearchInput = v.looseObject({
   ),
 });
 
+/** context: build a budgeted task context pack (namespace is scoped to the owner). */
+export const ContextInput = v.object({
+  task: v.optional(v.pipe(v.string(), v.maxLength(1000)), ""),
+  namespace: v.optional(v.pipe(v.string(), v.maxLength(400))),
+  budget_tokens: v.optional(
+    v.pipe(
+      v.number(),
+      v.integer(),
+      v.minValue(0),
+      v.maxValue(CONTEXT_BUDGET_MAX),
+    ),
+    CONTEXT_BUDGET_DEFAULT,
+  ),
+  full: v.optional(v.boolean(), false),
+});
+
 /**
  * Traversal bounds. NOT a tool schema — `traverse_graph` folded into
  * `manage_relation action=traverse`. Kept because the dashboard's `getGraph` validates
@@ -606,11 +624,12 @@ export const MemoryToolInput = v.looseObject({
       v.literal("delete"),
       v.literal("query"),
       v.literal("briefing"),
+      v.literal("context"),
       v.literal("batch_update"),
       v.literal("ingest"),
     ]),
     v.description(
-      "briefing (call ONCE at the start of a session; optional `namespace` scopes the TAIL — core rules tagged `always` load from every namespace) | create (memory) | get (id) | update (id + update) | delete (id) | query (filters: type|namespace|importance_min|archived|tags|q|offset|limit — `q` is a keyword filter; for ranked search use the `search` tool) | batch_update (where + update — updates ALL matching, returns count) | ingest (conversation — handoff digest)",
+      "briefing (call ONCE at the start of a session; optional `namespace` scopes the TAIL — core rules tagged `always` load from every namespace) | context (build a budgeted task context pack; task?, namespace?, budget_tokens? default 800, full? true returns complete context with no token cap) | create (memory) | get (id) | update (id + update) | delete (id) | query (filters: type|namespace|importance_min|archived|tags|q|offset|limit — `q` is a keyword filter; for ranked search use the `search` tool) | batch_update (where + update — updates ALL matching, returns count) | ingest (conversation — handoff digest)",
     ),
   ),
   id: v.optional(v.pipe(uuidSchema, v.description("Memory UUID"))),
@@ -650,9 +669,43 @@ export const MemoryToolInput = v.looseObject({
     v.pipe(
       v.string(),
       v.description(
-        "The canonical namespace for the call, including create and ingest (a conflicting nested namespace is an error); for query and briefing, defaults to 'personal' when omitted",
+        "The canonical namespace for the call, including create and ingest (a conflicting nested namespace is an error); for query, briefing and context, defaults to 'personal' when omitted",
       ),
     ),
+  ),
+  /** context: what the pack is for. Also the ranked search query in budget mode. */
+  task: v.optional(
+    v.pipe(
+      v.string(),
+      v.maxLength(1000),
+      v.description(
+        "context: what you are about to do (max 1000 chars). Drives ranked retrieval in budget mode; empty returns recent items.",
+      ),
+    ),
+    "",
+  ),
+  /** context: token budget for the pack. 0 means full (same as full: true). */
+  budget_tokens: v.optional(
+    v.pipe(
+      v.number(),
+      v.integer(),
+      v.minValue(0),
+      v.maxValue(CONTEXT_BUDGET_MAX),
+      v.description(
+        `context: approximate token budget (default ${CONTEXT_BUDGET_DEFAULT}, max ${CONTEXT_BUDGET_MAX}; 0 = no cap)`,
+      ),
+    ),
+    CONTEXT_BUDGET_DEFAULT,
+  ),
+  /** context: skip the budget entirely and return the complete context. */
+  full: v.optional(
+    v.pipe(
+      v.boolean(),
+      v.description(
+        "context: true returns the complete context with no token cap (same as budget_tokens: 0)",
+      ),
+    ),
+    false,
   ),
   importance_min: v.optional(
     v.pipe(importanceSchema, v.description("query: minimum importance (0-1)")),
@@ -748,6 +801,82 @@ export const MemoryToolInput = v.looseObject({
       v.description("batch_update: max rows to touch (default 100, max 500)"),
     ),
     100,
+  ),
+});
+
+/**
+ * Import of an export bundle. Deliberately `looseObject` at both levels: a bundle
+ * carries extra keys (exportedAt, counts, truncated) and rows carry newer fields
+ * than this build knows about, and rejecting them would make an export
+ * un-restorable by the next version.
+ */
+export const ImportMode = v.picklist(["skip", "replace", "fail"]);
+
+export const ImportInput = v.looseObject({
+  namespaces: v.optional(
+    v.array(
+      v.looseObject({
+        id: v.optional(v.string()),
+        name: v.string(),
+        description: v.optional(v.nullable(v.string())),
+        created_at: v.optional(v.nullable(v.string())),
+        updated_at: v.optional(v.nullable(v.string())),
+      }),
+    ),
+    [],
+  ),
+  entities: v.optional(
+    v.array(
+      v.looseObject({
+        id: v.optional(v.string()),
+        namespace: v.optional(v.string()),
+        namespaceId: v.optional(v.string()),
+        name: v.string(),
+        type: v.optional(v.nullable(v.string())),
+        summary: v.optional(v.nullable(v.string())),
+        importance: v.optional(v.nullable(v.number())),
+        metadata: v.optional(v.unknown()),
+        tags: v.optional(v.nullable(v.array(v.string()))),
+        createdAt: v.optional(v.nullable(v.string())),
+        updatedAt: v.optional(v.nullable(v.string())),
+      }),
+    ),
+    [],
+  ),
+  memories: v.optional(
+    v.array(
+      v.looseObject({
+        id: v.optional(v.string()),
+        namespace: v.optional(v.string()),
+        namespaceId: v.optional(v.string()),
+        content: v.string(),
+        type: v.optional(v.nullable(v.string())),
+        importance: v.optional(v.nullable(v.number())),
+        source: v.optional(v.nullable(v.string())),
+        metadata: v.optional(v.unknown()),
+        tags: v.optional(v.nullable(v.array(v.string()))),
+        archived: v.optional(v.nullable(v.boolean())),
+        createdAt: v.optional(v.nullable(v.string())),
+        updatedAt: v.optional(v.nullable(v.string())),
+        entity_ids: v.optional(v.array(v.string())),
+      }),
+    ),
+    [],
+  ),
+  relations: v.optional(
+    v.array(
+      v.looseObject({
+        id: v.optional(v.string()),
+        namespace: v.optional(v.string()),
+        namespaceId: v.optional(v.string()),
+        source_id: v.string(),
+        target_id: v.string(),
+        relation_type: v.string(),
+        weight: v.optional(v.nullable(v.number())),
+        createdAt: v.optional(v.nullable(v.string())),
+      }),
+    ),
+    [],
   ),
 });
 

@@ -34,6 +34,9 @@ import {
   pruneMemories,
   getStats,
   getUsage,
+  getContext,
+  exportData,
+  importData,
   type UserRow,
   BRIEFING_CHARS_DEFAULT,
   BRIEFING_DETAILS,
@@ -61,6 +64,9 @@ import {
   ConversationInput,
   RelationInput,
   SearchInput,
+  ContextInput,
+  ImportInput,
+  ImportMode,
   DOCS_VERSION,
   echoQueryFilters,
   MEMORY_QUERY_FILTERS,
@@ -634,6 +640,22 @@ export async function handleApi(
       return json(responseBody, 200, cors);
     }
 
+    // ── Context pack (task-scoped slice under a token budget) ────────────
+    if (path === "/api/context" && method === "GET") {
+      const namespace = url.searchParams.get("namespace");
+      const budget = url.searchParams.get("budget_tokens");
+      const input = validate(ContextInput, {
+        task: url.searchParams.get("task") ?? "",
+        ...(namespace ? { namespace } : {}),
+        // 0 is meaningful (no cap), so only an absent/empty param is omitted.
+        ...(budget !== null && budget !== ""
+          ? { budget_tokens: Number(budget) }
+          : {}),
+        full: boolParam(url.searchParams.get("full"), false),
+      });
+      return json(await getContext(sql, ownerId, input), 200, cors);
+    }
+
     // ── Telemetry (opt-in, OFF by default; the owner's own data) ──────────
     if (
       path === "/api/telemetry/settings" &&
@@ -690,6 +712,83 @@ export async function handleApi(
     }
     if (path === "/api/telemetry" && method === "DELETE") {
       return json({ deleted: await deleteTelemetry(sql, ownerId) }, 200, cors);
+    }
+
+    // ── Export / import (owner-scoped portability) ───────────────────────
+    if (path === "/api/export" && method === "GET") {
+      const format = url.searchParams.get("format") ?? "json";
+      if (format !== "json" && format !== "ndjson") {
+        return error("invalid_input", 'format must be "json" or "ndjson"', 422);
+      }
+      const bundle = await exportData(sql, ownerId);
+      if (format === "json") return json(bundle, 200, cors);
+      const records: Array<{ kind: string; data: unknown }> = [
+        ...bundle.namespaces.map((data) => ({ kind: "namespace", data })),
+        ...bundle.entities.map((data) => ({ kind: "entity", data })),
+        ...bundle.memories.map((data) => ({ kind: "memory", data })),
+        ...bundle.relations.map((data) => ({ kind: "relation", data })),
+      ];
+      const lines = records.map((record) => JSON.stringify(record));
+      // The trailing record carries the totals: a stream cut short is visible.
+      lines.push(
+        JSON.stringify({
+          kind: "counts",
+          counts: bundle.counts,
+          truncated: bundle.truncated,
+          exportedAt: bundle.exportedAt,
+        }),
+      );
+      return new Response(lines.join("\n") + "\n", {
+        status: 200,
+        headers: {
+          "Content-Type": "application/x-ndjson; charset=utf-8",
+          ...cors,
+        },
+      });
+    }
+    if (path === "/api/import" && method === "POST") {
+      const mode = validate(ImportMode, url.searchParams.get("mode") ?? "skip");
+      const contentType = request.headers.get("content-type") ?? "";
+      let raw: unknown;
+      if (contentType.includes("ndjson")) {
+        // One tagged record per line; the counts record is metadata, not data.
+        const bundle: Record<
+          "namespaces" | "entities" | "memories" | "relations",
+          unknown[]
+        > = { namespaces: [], entities: [], memories: [], relations: [] };
+        for (const line of (await request.text()).split("\n")) {
+          const trimmed = line.trim();
+          if (!trimmed) continue;
+          let record: { kind?: unknown; data?: unknown };
+          try {
+            const parsed: unknown = JSON.parse(trimmed);
+            if (typeof parsed !== "object" || parsed === null) throw 0;
+            record = parsed as { kind?: unknown; data?: unknown };
+          } catch {
+            throw new MemoryError(
+              "invalid_input",
+              "NDJSON body must be one JSON object per line",
+            );
+          }
+          if (record.kind === "counts") continue;
+          const list =
+            record.kind === "namespace"
+              ? bundle.namespaces
+              : record.kind === "entity"
+                ? bundle.entities
+                : record.kind === "memory"
+                  ? bundle.memories
+                  : record.kind === "relation"
+                    ? bundle.relations
+                    : undefined;
+          if (list) list.push(record.data);
+        }
+        raw = bundle;
+      } else {
+        raw = await readBody(request);
+      }
+      const input = validate(ImportInput, raw);
+      return json(await importData(sql, ownerId, input, { mode }), 200, cors);
     }
     if (path === "/api/graph" && method === "GET") {
       const root = url.searchParams.get("root");

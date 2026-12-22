@@ -9,6 +9,7 @@ import {
   deleteMemory,
   echoQueryFilters,
   getBriefing,
+  getContext,
   getMemory,
   ingestConversation,
   MEMORY_QUERY_FILTERS,
@@ -38,7 +39,7 @@ export function registerMemoryTools(server: McpServer<any, any>) {
       name: "manage_memory",
       title: "Manage Memories",
       description:
-        "Create, get, update, delete, query, batch-update, or ingest memories — knowledge fragments with importance scoring, plus conversation handoff digests.",
+        "Create, get, update, delete, query, batch-update, or ingest memories — knowledge fragments with importance scoring, conversation handoff digests, and budgeted task context packs.",
       icons: [SEPIA_ICON],
       schema: MemoryToolInput,
     },
@@ -131,6 +132,17 @@ export function registerMemoryTools(server: McpServer<any, any>) {
                 namespace: args.namespace ?? DEFAULT_NAMESPACE,
                 detail: args.detail,
                 max_chars: args.max_chars,
+              })),
+            };
+          }
+          case "context": {
+            return {
+              action: "context",
+              ...(await getContext(sql, user.id, {
+                task: args.task,
+                namespace: args.namespace,
+                budget_tokens: args.budget_tokens,
+                full: args.full,
               })),
             };
           }

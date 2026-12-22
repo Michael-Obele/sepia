@@ -11,6 +11,7 @@ const createCalls: Array<Record<string, unknown>> = [];
 const ingestCalls: Array<Record<string, unknown>> = [];
 const queryCalls: Array<Record<string, unknown>> = [];
 const briefingCalls: Array<Record<string, unknown>> = [];
+const contextCalls: Array<Record<string, unknown>> = [];
 
 const fakeClient = {
   async createMemory(memory: unknown) {
@@ -42,6 +43,21 @@ const fakeClient = {
       truncated: false,
       omitted: 0,
       memories: [] as unknown[],
+    };
+  },
+  async getContext(params: Record<string, unknown>) {
+    contextCalls.push(params);
+    return {
+      mode: "budget",
+      task: (params.task as string | undefined) ?? "",
+      namespace: params.namespace as string | undefined,
+      budget_tokens: (params.budget_tokens as number | undefined) ?? null,
+      tokens: 0,
+      total_items: 0,
+      returned: 0,
+      truncated: false,
+      items: [] as unknown[],
+      text: "",
     };
   },
 } as unknown as SepiaClient;
@@ -89,6 +105,7 @@ describe("stdio manage_memory namespace routing", () => {
     ingestCalls.length = 0;
     queryCalls.length = 0;
     briefingCalls.length = 0;
+    contextCalls.length = 0;
   });
 
   test("create forwards the top-level namespace to the client", async () => {
@@ -216,6 +233,32 @@ describe("stdio manage_memory namespace routing", () => {
     expect(briefingCalls[0]?.namespace).toBe("personal");
   });
 
+  test("context forwards task, namespace, budget and full to the client", async () => {
+    const outcome = await invoke({
+      action: "context",
+      task: "auth flow",
+      namespace: "contextns",
+      budget_tokens: 400,
+      full: true,
+    });
+    expect(outcome.isError).toBe(false);
+    expect(contextCalls).toHaveLength(1);
+    expect(contextCalls[0]).toMatchObject({
+      task: "auth flow",
+      namespace: "contextns",
+      budget_tokens: 400,
+      full: true,
+    });
+    const parsed = JSON.parse(outcome.text) as {
+      action?: string;
+      task?: string;
+      mode?: string;
+    };
+    expect(parsed.action).toBe("context");
+    expect(parsed.task).toBe("auth flow");
+    expect(parsed.mode).toBe("budget");
+  });
+
   test("unknown action still fails validation and calls nothing", async () => {
     const outcome = await invoke({ action: "bogus" });
     expect(outcome.isError).toBe(true);
@@ -224,5 +267,6 @@ describe("stdio manage_memory namespace routing", () => {
     expect(ingestCalls).toHaveLength(0);
     expect(queryCalls).toHaveLength(0);
     expect(briefingCalls).toHaveLength(0);
+    expect(contextCalls).toHaveLength(0);
   });
 });

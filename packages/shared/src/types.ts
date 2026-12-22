@@ -56,6 +56,11 @@ on the hit id when the snippet is not enough.
 identical results for different q values means the filter was NOT applied: check
 filters_applied / ignored_args before blaming ranking.
 
+TASK CONTEXT
+Need a brief for the work in front of you? manage_memory action="context" (task?, namespace?)
+returns a ranked context pack inside a token budget: 800 tokens by default, budget_tokens up
+to 8000. budget_tokens=0 or full:true returns the complete context with no cap.
+
 EVERY TURN — PERSIST
 After you answer, store anything durable in the SAME turn: a preference, a decision and its reason,
 a project fact, a person's role, a convention, a stack choice, a correction. A correction or a
@@ -71,6 +76,8 @@ editor's built-in memory. It is the durable source of truth across sessions, edi
 NEVER
 prune_memories is the only destructive tool. Never call it to save anything, and never proactively —
 only when the user explicitly asks to prune. Saving is manage_memory.
+Never store credentials or secrets: obvious tokens, private keys, JWTs and Bearer values are
+masked to [redacted:secret] on write, but masking is a safety net, not permission.
 
 Full contract, tool reference and the scoping guide: the "sepia" Agent Skill.
 `;
@@ -99,8 +106,12 @@ decisions and corrections in the same turn, after searching for an existing
 memory to update. Tag a rule "always" only when it applies in every repo and every
 session.
 
+Task brief: manage_memory action="context" ranks a pack (800 default;
+budget_tokens=0 or full=true = no cap).
+
 "Save to memory" means Sepia, not the editor's built-in memory. Never call
-prune_memories unless the user asks to prune — it deletes.
+prune_memories unless the user asks to prune — it deletes. Never store secrets;
+tokens/keys masked to [redacted:secret] on write.
 `;
 
 
@@ -111,7 +122,7 @@ prune_memories unless the user asks to prune — it deletes.
  * frontmatter key is not a separate "skill version", and treating it as one froze three
  * files at 1.0.0 while every other marker advanced.
  */
-export const DOCS_VERSION = "1.17.0";
+export const DOCS_VERSION = "1.18.0";
 
 /** The four memory types. */
 export const MEMORY_TYPES = [
@@ -187,6 +198,11 @@ export const SEARCH_LIMIT_MAX = 25;
 export const SEARCH_LIMIT_DEFAULT = 10;
 export const QUERY_LIMIT_MAX = 50;
 export const TRAVERSE_DEPTH_MAX = 3;
+
+/** Default token budget for a context pack. `full` (or 0) means no cap. */
+export const CONTEXT_BUDGET_DEFAULT = 800;
+/** Hard cap on a requested context budget. */
+export const CONTEXT_BUDGET_MAX = 8000;
 
 /**
  * CORE means carrying this tag, and only that. Importance ranks within the briefing and

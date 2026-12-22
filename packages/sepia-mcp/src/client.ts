@@ -7,6 +7,8 @@
  * more REST routes; the server owns the DB and the tenant boundary.
  */
 
+import type { ContextPack } from "@sepia/shared";
+
 export interface SepiaClientOptions {
   /** Base URL of the Sepia server, e.g. https://sepia.fly.dev (no trailing slash). */
   baseUrl: string;
@@ -301,6 +303,29 @@ export class SepiaClient {
   }
   deleteRelation(id: string) {
     return this.request<{ deleted: unknown }>("DELETE", `/api/relations/${id}`);
+  }
+
+  // ── Context packs ───────────────────────────────────────────────────────
+  /**
+   * Task-scoped slice of the graph, packed under a token budget. Only the
+   * params the caller set are sent; the server applies its own defaults.
+   */
+  getContext(
+    opts: {
+      task?: string;
+      namespace?: string;
+      budget_tokens?: number;
+      full?: boolean;
+    } = {},
+  ): Promise<ContextPack> {
+    const qs = new URLSearchParams();
+    if (opts.task !== undefined) qs.set("task", opts.task);
+    if (opts.namespace !== undefined) qs.set("namespace", opts.namespace);
+    if (opts.budget_tokens !== undefined)
+      qs.set("budget_tokens", String(opts.budget_tokens));
+    if (opts.full !== undefined) qs.set("full", String(opts.full));
+    const suffix = qs.size ? `?${qs.toString()}` : "";
+    return this.request<ContextPack>("GET", `/api/context${suffix}`);
   }
 
   // ── Search / graph / maintenance ────────────────────────────────────────

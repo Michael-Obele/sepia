@@ -351,13 +351,16 @@
             "const": "briefing"
           },
           {
+            "const": "context"
+          },
+          {
             "const": "batch_update"
           },
           {
             "const": "ingest"
           }
         ],
-        "description": "briefing (call ONCE at the start of a session; optional `namespace` scopes the TAIL — core rules tagged `always` load from every namespace) | create (memory) | get (id) | update (id + update) | delete (id) | query (filters: type|namespace|importance_min|archived|tags|q|offset|limit — `q` is a keyword filter; for ranked search use the `search` tool) | batch_update (where + update — updates ALL matching, returns count) | ingest (conversation — handoff digest)"
+        "description": "briefing (call ONCE at the start of a session; optional `namespace` scopes the TAIL — core rules tagged `always` load from every namespace) | context (build a budgeted task context pack; task?, namespace?, budget_tokens? default 800, full? true returns complete context with no token cap) | create (memory) | get (id) | update (id + update) | delete (id) | query (filters: type|namespace|importance_min|archived|tags|q|offset|limit — `q` is a keyword filter; for ranked search use the `search` tool) | batch_update (where + update — updates ALL matching, returns count) | ingest (conversation — handoff digest)"
       },
       "id": {
         "type": "string",
@@ -636,7 +639,25 @@
       },
       "namespace": {
         "type": "string",
-        "description": "The canonical namespace for the call, including create and ingest (a conflicting nested namespace is an error); for query and briefing, defaults to 'personal' when omitted"
+        "description": "The canonical namespace for the call, including create and ingest (a conflicting nested namespace is an error); for query, briefing and context, defaults to 'personal' when omitted"
+      },
+      "task": {
+        "type": "string",
+        "maxLength": 1000,
+        "description": "context: what you are about to do (max 1000 chars). Drives ranked retrieval in budget mode; empty returns recent items.",
+        "default": ""
+      },
+      "budget_tokens": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 8000,
+        "description": "context: approximate token budget (default 800, max 8000; 0 = no cap)",
+        "default": 800
+      },
+      "full": {
+        "type": "boolean",
+        "description": "context: true returns the complete context with no token cap (same as budget_tokens: 0)",
+        "default": false
       },
       "importance_min": {
         "type": "number",

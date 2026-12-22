@@ -36,7 +36,7 @@ export function registerMemoryTools(
       name: "manage_memory",
       title: "Manage Memories",
       description:
-        "Create, get, update, delete, query, batch-update, or ingest memories — knowledge fragments with importance scoring, plus conversation handoff digests.",
+        "Create, get, update, delete, query, briefing, context, batch-update, or ingest memories — knowledge fragments with importance scoring, plus conversation handoff digests.",
       icons: [SEPIA_ICON],
       schema: MemoryToolInput,
     },
@@ -114,6 +114,17 @@ export function registerMemoryTools(
               namespace: args.namespace ?? DEFAULT_NAMESPACE,
               detail: args.detail,
               max_chars: args.max_chars,
+            })),
+          };
+        }
+        case "context": {
+          return {
+            action: "context",
+            ...(await client.getContext({
+              task: args.task,
+              namespace: args.namespace,
+              budget_tokens: args.budget_tokens,
+              full: args.full,
             })),
           };
         }

@@ -475,3 +475,41 @@ describe.skipIf(!hasDb)("manage_memory MCP tool", () => {
     expect(briefing.action).toBe("briefing");
   });
 });
+
+// ── DB-free: action=context's own argument bounds ────────────────────────────
+describe("manage_memory action=context input validation (DB-free)", () => {
+  async function validate(args: Record<string, unknown>) {
+    return MemoryToolInput["~standard"].validate(args);
+  }
+
+  bunTest("accepts task, namespace, budget_tokens and full", async () => {
+    const result = await validate({
+      action: "context",
+      task: "wire the REST route",
+      namespace: "sepia",
+      budget_tokens: 1200,
+      full: false,
+    });
+    expect("issues" in result).toBe(false);
+  });
+
+  bunTest("accepts budget_tokens 0 (full) and the full flag", async () => {
+    for (const args of [
+      { action: "context", budget_tokens: 0 },
+      { action: "context", full: true },
+    ]) {
+      const result = await validate(args);
+      expect("issues" in result).toBe(false);
+    }
+  });
+
+  bunTest("rejects budget_tokens over the max and a non-boolean full", async () => {
+    const overBudget = await validate({
+      action: "context",
+      budget_tokens: 8001,
+    });
+    expect("issues" in overBudget).toBe(true);
+    const badFull = await validate({ action: "context", full: "yes" });
+    expect("issues" in badFull).toBe(true);
+  });
+});

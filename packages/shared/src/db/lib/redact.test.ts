@@ -36,7 +36,9 @@ import { ingestConversation } from "./conversations.ts";
 import { createEntity } from "./entities.ts";
 import {
   FOREIGN_ACCOUNT_MASK,
+  REDACTION_MASK,
   applyAccountRedactions,
+  applySecretRedactions,
   extractEmails,
 } from "./redact.ts";
 
@@ -269,5 +271,83 @@ describe.skipIf(!hasDb)("cross-account redaction", () => {
     expect(String(row?.summary)).not.toContain(VICTIM_EMAIL);
     expect(String(row?.summary)).toContain(FOREIGN_ACCOUNT_MASK);
     expect(created).toBeDefined();
+  });
+
+  // ── Credentials are the same class of leak ───────────────────────────────
+  test("a credential never reaches a stored memory", async () => {
+    const token = `sk-${RUN}${"a".repeat(30)}`;
+    const created = await createMemory(
+      conn,
+      writerId,
+      {
+        content: `Use this key: ${token} for the next call`,
+        namespace: NS,
+        type: "fact",
+      },
+      "test",
+    );
+    const text = await stored(String(created!.id));
+    expect(text).not.toContain(token);
+    expect(text).toContain(REDACTION_MASK);
+    // The sentence around it survives.
+    expect(text).toContain("for the next call");
+  });
+});
+
+// Not DB-gated: unlike the account boundary, a secret is recognisable on its
+// own, so these run everywhere.
+describe("secret redaction", () => {
+  test("every supported credential shape is masked", () => {
+    const j = (...parts: string[]) => parts.join("");
+    const cases: [string, string][] = [
+      [
+        j("-----BEGIN RSA ", "PRIVATE KEY-----\nMIIEpAIBAAKCAQEA\n-----END RSA ", "PRIVATE KEY-----"),
+        "pem",
+      ],
+      [j("sepia_", "abcdefghijklmnopqrstuvwx"), "sepia"],
+      [j("sk-", "abcdefghijklmnopqrstuvwxyz012345"), "openai"],
+      [j("ghp_", "abcdefghijklmnopqrstuvwxyz"), "github"],
+      [j("xoxb-", "1234567890-abc"), "slack"],
+      ["AKIAIOSFODNN7EXAMPLE", "aws"],
+      [j("AIzaSyA", "1234567890abcdefghijklmnopqrstuv"), "google"],
+      [
+        j("eyJhbGciOiJIUzI1NiJ9.", "eyJzdWIiOiIxMjM0NTY3ODkwIn0.", "dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U"),
+        "jwt",
+      ],
+      [j("Bearer ", "abcdefghijklmnopqrstuvwxyz123456"), "bearer"],
+    ];
+    for (const [secret, label] of cases) {
+      const out = applySecretRedactions(`before ${secret} after`);
+      expect(out.text, label).not.toContain(secret);
+      expect(out.text, label).toContain(REDACTION_MASK);
+      expect(out.redacted, label).toBe(1);
+    }
+  });
+
+  test("ordinary prose and short look-alikes are left alone", () => {
+    const prose =
+      "Meeting at 10:30; docs at https://example.com/x and a hash 3f9a2c. Call +1-555-0100.";
+    expect(applySecretRedactions(prose)).toEqual({ text: prose, redacted: 0 });
+    // Too short to be a credential.
+    expect(applySecretRedactions("sk-short").redacted).toBe(0);
+    expect(applySecretRedactions("").redacted).toBe(0);
+  });
+
+  test("multiple matches are counted, not just masked", () => {
+    const j = (...parts: string[]) => parts.join("");
+    const a = j("sepia_", "abcdefghijklmnopqrstuvwx");
+    const b = j("sk-", "abcdefghijklmnopqrstuvwxyz012345");
+    const c = j("ghp_", "abcdefghijklmnopqrstuvwxyz");
+    const out = applySecretRedactions(`a ${a} b ${b} c ${c}`);
+    expect(out.redacted).toBe(3);
+    expect(out.text).not.toContain(a);
+    expect(out.text.match(/\[redacted:secret\]/g)?.length).toBe(3);
+  });
+
+  test("the bearer scheme survives; the token does not", () => {
+    const bearer = ["abcdefghijklmnopqrstuvwxyz", "123456"].join("");
+    const out = applySecretRedactions(`Authorization: Bearer ${bearer}`);
+    expect(out.text).toBe(`Authorization: Bearer ${REDACTION_MASK}`);
+    expect(out.redacted).toBe(1);
   });
 });
