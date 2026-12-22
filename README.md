@@ -83,7 +83,7 @@ flowchart LR
     L --> M
     W --> M
     B --> N
-    D -- "fetch /api/*" --> A
+    D -- "direct Neon via @sepia/shared" --> N
 ```
 
 ## The 7 Tools
@@ -114,7 +114,7 @@ The contract teaches: **search before meaningful work**, **persist durable facts
 
 ## The Dashboard
 
-A SvelteKit app at `sepia.svelte-apps.me` (SSR + remote functions on Netlify), talking to the same database through `/api/*`:
+A SvelteKit app at `sepia.svelte-apps.me` (SSR + remote functions on Netlify), reading and writing the same Neon database directly through `@sepia/shared` (no Fly wake):
 
 - 🏠 **Landing + pricing pages** — what Sepia is, how to install it, and the hosted plan
 - 🔍 Search all memories/entities; browse by namespace, type, importance — filters persist in the URL (back/forward works)
