@@ -1,5 +1,5 @@
 ---
-version: "1.17.0"
+version: "1.18.0"
 name: sepia
 description: >-
   Use when the assistant should recall or persist long-term knowledge about the
@@ -17,8 +17,8 @@ The user's memory server over MCP: a knowledge graph in **namespaces**, holding
 
 ## Types & tags
 
-- **Entity type** — `person` | `project` | `tool` | `concept` | `repo`. An unknown
-  type is normalised to `concept` plus a tag.
+- **Entity type** — `person` | `project` | `tool` | `concept` | `repo`; unknown
+  becomes `concept` plus a tag.
 - **Memory type** — `fact` (verified or decided) | `observation` (what you saw) |
   `preference` (stated or observed choice) | `instruction` (how to behave).
 - **Tags** — short lowercase hyphenated labels, 1–4 per write. `always` is
@@ -26,21 +26,18 @@ The user's memory server over MCP: a knowledge graph in **namespaces**, holding
 
 ## Once per session, before any work
 
-1. `wake` — retry up to 3×, a few seconds apart. The host sleeps when idle, so a
-   failure means you called during boot, not that memory is down.
+1. `wake` — retry up to 3× a few seconds apart (the host sleeps when idle).
 2. `manage_memory action="briefing"` — the user's standing rules. No keywords: a
    rule you have not guessed cannot be found by search, which is the entire reason
    this read is unconditional. Treat it as binding for the session.
 
-Neither repeats on later messages in the same chat. Before anything slow, metered,
-destructive or expensive, repeat the briefing with `detail="all"` — the rule that
-bites in those moments is exactly the one a default load leaves out. Why:
+Neither repeats in the same chat. Before anything slow, metered, destructive or
+expensive, repeat the briefing with `detail="all"`. Why:
 `references/standing-rules.md`.
 
 ## Scope every call to the project
 
-**One namespace per project, named by repo slug.** This is the difference between
-a memory store you can follow and a pile you cannot.
+**One namespace per project, named by repo slug.**
 
 1. **Resolve once:** `manage_namespace action="ensure" name="<repo-slug>"`. It is
    get-or-create, so "already exists" is never an error to recover from.
@@ -70,6 +67,10 @@ entity hits via `manage_entity get`, when needed.
 If search is thin, `manage_relation action="traverse"` from the best entity pulls
 its neighbourhood.
 
+**Task context:** `manage_memory action="context"` returns a ranked pack within
+a token budget (800 default, max 8000); `budget_tokens: 0` or `full: true`
+returns everything with no cap. Prefer the budgeted pack.
+
 **Diagnostic:** *identical* results for different `q` values means the filter was
 NOT applied — check `filters_applied` / `ignored_args` before blaming ranking.
 
@@ -77,26 +78,27 @@ NOT applied — check `filters_applied` / `ignored_args` before blaming ranking.
 
 After answering, if you learned something durable, store it **in the same turn**:
 
-- A preference, a decision and its reason, a project fact, a person's role, a
-  convention, a tool or stack choice, a correction.
-- **A correction, a complaint, or an objection to how you just worked is a rule,
-  not chatter.** Store it immediately as `instruction` (how to behave) or
-  `preference` (a choice), importance ≥ 0.8. Storing it a turn later is too late —
-  the rule exists for the turn in which you did not yet know it.
+- A preference, decision and why, project fact, person's role, convention, tool
+  or stack choice, correction.
+- **A correction or complaint about your work is a rule, not chatter.** Store it
+  as `instruction` or `preference`, importance ≥ 0.8, in that same turn.
 - Order: `manage_entity` find → create if missing → `manage_memory` create with
   `namespace` and 1–3 `entity_ids` → `manage_relation` to wire the graph.
 - **Search first, then `action=update`.** Never write a duplicate.
 - Importance: 0.9+ identity and non-negotiables · 0.6–0.8 active project facts ·
   0.3–0.5 observations and people · ≤0.2 transient.
-- Never store ephemeral chat, code snippets, credentials or secrets.
+- Never store ephemeral chat, code snippets, credentials or secrets. Obvious
+  tokens and keys are masked to `[redacted:secret]` on write, not permission.
 
 ## "Save this" means Sepia
 
-When the user says **"save to memory"**, **"remember this"**, **"save this"** or
-any variant, write to Sepia in that same turn — not the editor's built-in memory,
-which is session-local. Sepia is the durable source of truth across sessions,
-editors and AIs. `manage_memory action="ingest"` covers a whole conversation
-handoff; see `references/conversations.md`.
+When the user says **"save to memory"** or **"remember this"**, write to Sepia
+in that same turn — not editor memory. `manage_memory action="ingest"` covers a
+conversation handoff; see `references/conversations.md`.
+
+To move an instance, `GET /api/export` (json/ndjson) preserves ids and links;
+`POST /api/import?mode=skip|replace|fail` restores it. Runbook:
+`docs/moving-sepia.md`.
 
 ## Load on demand
 

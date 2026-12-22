@@ -1,11 +1,10 @@
 ## Sepia memory (always-on) — OpenCode
 
-<!-- sepia-docs-version: 1.17.0 -->
+<!-- sepia-docs-version: 1.18.0 -->
 
-You have **Sepia**, the user's memory server (MCP `sepia`): a knowledge graph in
-**namespaces** — entities, relations, memories. This file loads on every
-request, so it carries only the per-turn rules; the `sepia` Agent Skill has the
-full contract and the tool reference.
+You have **Sepia** (MCP `sepia`): a knowledge graph in **namespaces** with
+entities, relations and memories. Per-turn rules; the `sepia` skill has the
+rest.
 
 ### Once per session
 
@@ -43,10 +42,14 @@ plan has.
    complaint is a rule — `instruction`/`preference`, importance ≥ 0.8. Search
    first, then `action=update` rather than writing a duplicate.
 
+5. Task brief: `manage_memory action="context"` returns a ranked pack (800-token
+   default; `budget_tokens=0` or `full: true` = no cap).
+
 ### Never
 
 - Write to editor memory when the user says "save this" / "remember this" — call
   `manage_memory` in that same turn. Sepia is the durable source of truth.
 - Call `prune_memories` unless the user asks to prune. It deletes; saving is
   `manage_memory`.
-- Store credentials, secrets, or ephemeral chat.
+- Store credentials, secrets, or ephemeral chat. Obvious tokens/keys are masked
+  to `[redacted:secret]` on write; masking is not a vault.
