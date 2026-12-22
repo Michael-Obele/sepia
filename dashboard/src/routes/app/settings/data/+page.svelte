@@ -2,6 +2,7 @@
 	import { getDataPage } from '$lib/remote/index.js';
 	import { fresh } from '$lib/fresh.js';
 	import ExportSection from '$lib/components/settings/export-section.svelte';
+	import ImportSection from '$lib/components/settings/import-section.svelte';
 	import PruneSection from '$lib/components/settings/prune-section.svelte';
 	import TelemetryRowsSection from '$lib/components/settings/telemetry-rows-section.svelte';
 	import TelemetryReportSection from '$lib/components/settings/telemetry-report-section.svelte';
@@ -31,6 +32,8 @@
 
 <div class="space-y-6">
 	<ExportSection />
+
+	<ImportSection />
 
 	<!-- The destructive bulk sweep, next to the number it would act on. -->
 	<PruneSection stats={view?.stats} onReload={reload} />

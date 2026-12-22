@@ -31,7 +31,7 @@ export { addRelation, removeRelation } from './relations.remote';
 export { searchAll } from './search.remote';
 export { getGraph, getFullGraph, getGraphRoot } from './graph.remote';
 export { runPruneMemories } from './prune-memories.remote';
-export { exportAll } from './export.remote';
+export { exportAll, importAll } from './export.remote';
 export { getMe } from './account.remote';
 export { signIn, signUp, signOut, signOutOtherSessions, refreshSession } from './auth.remote';
 export { saveApiKey, regenerateApiKey, deleteApiKey } from './api-keys.remote';

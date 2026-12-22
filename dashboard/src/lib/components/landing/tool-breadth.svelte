@@ -20,14 +20,14 @@
 	x="ops"
 	y="tool"
 	orientation="horizontal"
-	series={[{ key: 'ops', value: 'ops', color: 'var(--color-brand)' }]}
+	series={[{ key: 'ops', value: 'ops', color: 'var(--chart-3)' }]}
 	axis="y"
 	rule={false}
 	props={{
 		yAxis: {
 			tickLabelProps: {
-				textAnchor: 'start',
-				dx: 6,
+				textAnchor: 'end',
+				dx: -6,
 				dy: 2,
 				class: 'text-xs fill-foreground stroke-none'
 			},
@@ -38,6 +38,6 @@
 			format: (d) => ''
 		}
 	}}
-	padding={defaultChartPadding({ left: 0, bottom: 16 })}
+	padding={defaultChartPadding({ left: 128, bottom: 16 })}
 	height={300}
 />
